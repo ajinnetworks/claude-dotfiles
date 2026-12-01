@@ -1,0 +1,33 @@
+# 스킬 라우팅: 디자인·UI·문서·브라우저 작업
+
+## WHY
+- 디자인 계열 스킬 15개 이상이 겹친다.
+- 작업 유형별 기본 스킬을 고정해 호출 혼선을 막는다.
+
+## 기본 규칙
+- 사용자가 스킬·도구를 직접 지정하면 그것을 쓴다.
+- 작업 하나에 주 스킬 1개, 보조 스킬은 최대 1개.
+- Adobe·Canva·Gamma·MiriCanvas·Wix는 사용자가 이름을 말할 때만 쓴다.
+
+## 작업별 우선순위 (1순위 = 기본값)
+
+| 작업 | 1순위 | 2순위(보조) | 조건·비고 |
+|---|---|---|---|
+| 코드로 만드는 웹/앱 UI (페이지·컴포넌트) | `ui-ux-pro-max` (스타일·색·폰트·UX 규칙 결정) | `frontend-design:frontend-design` (구현) | 프로젝트가 `@astryxdesign` 사용 → `astryx` 우선. shadcn/Tailwind 프로젝트 → `ui-styling` 보조 |
+| 디자인 토큰·디자인 시스템 | `design-system` | `design:design-system` (감사·문서화) | 토큰 3계층 유지: primitive → semantic → component |
+| DESIGN.md 파일 | `design.md` CLI (`design.md lint DESIGN.md`) | `ui-ux-pro-max` | 전달 전 lint 통과 필수 |
+| 대시보드 (사람이 읽는 데이터 페이지) | Artifact `quickstart` (intent: other) | `dataviz` | 코드베이스 안의 대시보드 → `ui-ux-pro-max`(data-dense-dashboard) + `dataviz` |
+| 차트 (매체 무관) | `dataviz` | — | |
+| 제안서·발표 덱 | `anthropic-skills:pptx` (.pptx) | `slides` (HTML 덱일 때만) | 사용자 제안서 덱 워크플로(목차 승인 먼저) 준수 |
+| 포스터·단일 그래픽 | `anthropic-skills:canvas-design` | — | |
+| 배너·SNS 이미지 | `banner-design` | `canvas-design` | |
+| 로고·CI·브랜드 아이덴티티 | `design` | `brand` | 로고 생성은 외부 이미지 API(Gemini 등) 호출. 이 환경에서 호출 가능한지 확인되지 않음 |
+| 브랜드 보이스(카피) | `brand-voice:brand-voice-enforcement` | `brand` | |
+| 접근성 리뷰 | `design:accessibility-review` | `ui-ux-pro-max` (ux 도메인) | 대비 4.5:1, 키보드 접근, 터치 영역 44px |
+| UI 스크린샷·E2E 확인 | `agent-browser` | Playwright 직접 사용 | 외부 사이트는 네트워크 정책으로 차단됨. localhost·파일만 사용 |
+| Figma → 코드 | `figma-context` MCP | `figma:figma-design-to-code` | Figma 토큰 미등록으로 현재 동작 안 함. 공식 `mcp.figma.com`도 차단됨 |
+
+## 전달 전 점검 (UI 작업)
+1. `ui-ux-pro-max`의 전달 전 체크리스트(`references/pro-rules.md`) 실행.
+2. `agent-browser`로 결과물 스크린샷 1장 찍어 눈으로 확인.
+3. 확인하지 못한 값(색상·대비·성능 수치)은 "확인되지 않음"으로 표기.
