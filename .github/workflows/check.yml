@@ -1,0 +1,45 @@
+# Static checks for files that run as root at every cloud session start.
+# The job name "lint" is the required status check on main.
+name: check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pinned to a commit SHA (v4.3.1), not a movable tag
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Bash syntax (bash -n)
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(git ls-files '*.sh')
+          for f in "${scripts[@]}"; do echo "bash -n $f"; bash -n "$f"; done
+
+      - name: ShellCheck
+        run: |
+          set -euo pipefail
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck --severity=info
+
+      - name: Files install.sh depends on exist
+        run: |
+          set -euo pipefail
+          test -s claude/CLAUDE.md
+          test -x install.sh || { echo "install.sh is not executable"; exit 1; }
+
+      - name: No obvious secrets
+        run: |
+          set -euo pipefail
+          if git grep -nE '(sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|figd_[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' -- . ':!.github/workflows/check.yml'; then
+            echo "Possible secret committed (public repo)"; exit 1
+          fi

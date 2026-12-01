@@ -17,7 +17,7 @@ log() { echo "[dotfiles] $*" >>"$LOG"; }
 mkdir -p "$SKILLS_DIR"
 
 # 1) User-level CLAUDE.md (skill routing rules)
-cp "$DOTFILES_DIR/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md" && log "CLAUDE.md installed" || log "CLAUDE.md copy failed"
+if cp "$DOTFILES_DIR/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"; then log "CLAUDE.md installed"; else log "CLAUDE.md copy failed"; fi
 
 # 2) ui-ux-pro-max skill set, from the reviewed commit only
 uupm_src="$(mktemp -d)"
@@ -33,7 +33,7 @@ rm -rf "$uupm_src"
 
 # 3) Design CLIs: agent-browser, DESIGN.md linter, Astryx, Figma Context MCP server
 # shellcheck disable=SC2086  # NPM_TOOLS is a space-separated package list
-npm install -g $NPM_TOOLS >>"$LOG" 2>&1 && log "npm design tools installed" || log "npm design tools failed"
+if npm install -g $NPM_TOOLS >>"$LOG" 2>&1; then log "npm design tools installed"; else log "npm design tools failed"; fi
 
 # 4) Agent skills shipped by those CLIs
 (cd /tmp && astryx init --user) >>"$LOG" 2>&1 || log "astryx skill failed"
