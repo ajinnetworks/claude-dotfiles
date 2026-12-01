@@ -23,7 +23,8 @@ git clone -q --depth 1 https://github.com/ajinnetworks/claude-dotfiles.git /tmp/
 - 수정: 이 저장소를 고쳐 main에 push → 다음 새 세션부터 반영.
 - 설치 로그: `/tmp/dotfiles-install.log`. 각 단계는 실패해도 다음 단계를 계속한다.
 - 버전 갱신: `install.sh` 상단의 `UUPM_COMMIT`, `NPM_TOOLS`. 새 릴리스를 검토한 뒤에만 올린다.
-- 로컬 점검: `bash -n install.sh`, 필요하면 깨끗한 컨테이너에서 `bash install.sh` 실행.
+- 로컬 점검: `bash -n install.sh && shellcheck install.sh`, 필요하면 깨끗한 컨테이너에서 `bash install.sh` 실행.
+- CI: PR마다 `.github/workflows/check.yml`의 `lint` 잡이 실행된다(bash -n, ShellCheck, 필수 파일 존재, 비밀정보 패턴 검사). `main`은 PR로만 변경 가능.
 
 ## 보안 규칙
 - 공개 저장소다. 비밀정보(API 키, 토큰, 내부 호스트명)를 넣지 않는다.
