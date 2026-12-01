@@ -40,6 +40,7 @@ npm install -g $NPM_TOOLS >>"$LOG" 2>&1 && log "npm design tools installed" || l
 cp -r "$(npm root -g)/agent-browser/skills/agent-browser" "$SKILLS_DIR/" 2>>"$LOG" || log "agent-browser skill failed"
 
 # 5) Figma Context MCP (telemetry off; the real Figma token, if any, is injected by the network proxy)
+"$CLAUDE_BIN" mcp remove figma-context --scope user >/dev/null 2>&1  # idempotent re-run
 "$CLAUDE_BIN" mcp add figma-context --scope user -e FRAMELINK_TELEMETRY=off -e FIGMA_API_KEY=proxy-injected \
   -- figma-developer-mcp --stdio >>"$LOG" 2>&1 || log "figma-context MCP add failed"
 
