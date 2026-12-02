@@ -21,12 +21,19 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 - 설치 로직을 이 저장소로 옮겨 PR + `lint` 필수 검사를 거치게 한다.
 
 ## HOW
-환경 setup script가 매 세션 시작 시 실행한다:
+클라우드 환경(Default)의 setup script 전문. 새 컨테이너가 만들어질 때마다 root로 실행된다:
 
 ```bash
-git clone -q --depth 1 https://github.com/ajinnetworks/claude-dotfiles.git /tmp/dotfiles && bash /tmp/dotfiles/install.sh
+#!/bin/bash
+# claude-dotfiles: clone (3 tries, 5s apart, 120s timeout each), then run install.sh; never blocks session start
+D=/tmp/dotfiles; R=https://github.com/ajinnetworks/claude-dotfiles.git
+for i in 1 2 3; do rm -rf $D; timeout 120 git clone -q --depth 1 $R $D && break; echo "dotfiles clone try $i failed" >>/tmp/dotfiles-install.log; sleep 5; done
+[ -f $D/install.sh ] && bash $D/install.sh; rm -rf $D
+exit 0
 ```
 
+- 받아 오기: 최대 3회 시도(간격 5초, 1회 최대 120초). 실패할 때마다 로그에 `dotfiles clone try N failed`를 남긴다. 3회 모두 실패하면 설치를 건너뛰고 세션은 정상 시작된다. 이때 플러그인·OmniRoute·Codex·디자인 도구가 모두 빠진다.
+- setup script 자체는 이 저장소 밖(클라우드 환경 설정)에 있어 PR·CI를 거치지 않는다. 위 전문은 참고용 사본이며, 바꿀 때는 양쪽을 함께 고친다.
 - 수정: 브랜치 → PR → `lint` 통과 → main 머지 → 다음 새 세션부터 반영. main 직접 push는 막혀 있다.
 - 설치 로그: `/tmp/dotfiles-install.log`. 각 부분은 실패해도 다음 부분을 계속한다. 줄 머리의 `[plugins]`·`[omniroute]`·`[design-tools]`로 구분.
 - 버전 갱신: `setup/design-tools.sh`의 `UUPM_COMMIT`·`NPM_TOOLS`, `setup/omniroute.sh`의 `OMNIROUTE_VERSION`. 새 릴리스를 검토한 뒤에만 올린다.
