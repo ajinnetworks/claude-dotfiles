@@ -13,7 +13,7 @@
 
 | 작업 | 1순위 | 2순위(보조) | 조건·비고 |
 |---|---|---|---|
-| 코드로 만드는 웹/앱 UI (페이지·컴포넌트) | `ui-ux-pro-max` (스타일·색·폰트·UX 규칙 결정) | `frontend-design:frontend-design` (구현) | 프로젝트가 `@astryxdesign` 사용 → `astryx` 우선. shadcn/Tailwind 프로젝트 → `ui-styling` 보조 |
+| 코드로 만드는 웹/앱 UI (페이지·컴포넌트) | `design-taste-frontend` (taste-skill 2.5, 개인 스킬. 플러그인판 `anthropic-skills:design-taste-frontend` 아님) | `ui-ux-pro-max` (스타일·색·폰트·UX 규칙 결정) | 프로젝트가 `@astryxdesign` 사용 → `astryx` 우선. shadcn/Tailwind 프로젝트 → `ui-styling` 보조 |
 | 디자인 토큰·디자인 시스템 | `design-system` | `design:design-system` (감사·문서화) | 토큰 3계층 유지: primitive → semantic → component |
 | DESIGN.md 파일 | `design.md` CLI (`design.md lint DESIGN.md`) | `ui-ux-pro-max` | 전달 전 lint 통과 필수 |
 | 대시보드 (사람이 읽는 데이터 페이지) | Artifact `quickstart` (intent: other) | `dataviz` | 코드베이스 안의 대시보드 → `ui-ux-pro-max`(data-dense-dashboard) + `dataviz` |
@@ -28,6 +28,6 @@
 | Figma → 코드 | `figma-context` MCP | `figma:figma-design-to-code` | Figma 토큰 미등록으로 현재 동작 안 함. 공식 `mcp.figma.com`도 차단됨 |
 
 ## 전달 전 점검 (UI 작업)
-1. `ui-ux-pro-max`의 전달 전 체크리스트(`references/pro-rules.md`) 실행.
+1. `design-taste-frontend` 사용 시 그 스킬의 checker·finish gate(`scripts/gate.mjs`) 통과. `ui-ux-pro-max` 사용 시 전달 전 체크리스트(`references/pro-rules.md`) 실행.
 2. `agent-browser`로 결과물 스크린샷 1장 찍어 눈으로 확인.
 3. 확인하지 못한 값(색상·대비·성능 수치)은 "확인되지 않음"으로 표기.
