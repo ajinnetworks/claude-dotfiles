@@ -25,7 +25,7 @@ mkdir -p "$HOME/.claude"
 if cp "$DOTFILES_DIR/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"; then log "CLAUDE.md installed"; else log "CLAUDE.md copy failed"; fi
 
 # 2) Parts, in the same order the inline setup script used
-for part in plugins omniroute design-tools; do
+for part in plugins omniroute design-tools extra-skills; do
   if bash "$DOTFILES_DIR/setup/$part.sh"; then log "$part ok"; else log "$part exited non-zero"; fi
 done
 
