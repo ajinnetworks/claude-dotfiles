@@ -35,6 +35,7 @@ exit 0
 - 받아 오기: 최대 3회 시도(간격 5초, 1회 최대 120초). 실패할 때마다 로그에 `dotfiles clone try N failed`를 남긴다. 3회 모두 실패하면 설치를 건너뛰고 세션은 정상 시작된다. 이때 플러그인·OmniRoute·Codex·디자인 도구가 모두 빠진다.
 - setup script 자체는 이 저장소 밖(클라우드 환경 설정)에 있어 PR·CI를 거치지 않는다. 위 전문은 참고용 사본이며, 바꿀 때는 양쪽을 함께 고친다.
 - 수정: 브랜치 → PR → `lint` 통과 → main 머지 → 다음 새 세션부터 반영. main 직접 push는 막혀 있다.
+- 실행 주체 판별: 로그의 `start` 줄에 `boot=`(컨테이너 부팅 시각)과 `since_boot=`(부팅 후 경과 초)가 남는다. setup script 실행이면 보통 부팅 직후(수 분 이내), 세션 중 수동 재실행이면 그보다 크다. 끝 줄의 `took=`는 소요 시간. 판별을 위해 로그를 지우지 말 것(append 전용).
 - 설치 로그: `/tmp/dotfiles-install.log`. 각 부분은 실패해도 다음 부분을 계속한다. 줄 머리의 `[plugins]`·`[omniroute]`·`[design-tools]`로 구분.
 - 버전 갱신: `setup/design-tools.sh`의 `UUPM_COMMIT`·`NPM_TOOLS`, `setup/omniroute.sh`의 `OMNIROUTE_VERSION`. 새 릴리스를 검토한 뒤에만 올린다.
 - 로컬 점검: `bash -n` + `shellcheck` (모든 `*.sh`), 필요하면 깨끗한 컨테이너에서 `bash install.sh` 실행.

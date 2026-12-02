@@ -8,7 +8,17 @@ LOG=/tmp/dotfiles-install.log
 export DOTFILES_DIR CLAUDE_BIN LOG
 
 log() { echo "[dotfiles] $*" >>"$LOG"; }
-log "start $(date -u +%FT%TZ) rev=$(git -C "$DOTFILES_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+
+# Boot time vs start time tells a setup-script run (starts within a few minutes of boot)
+# apart from a manual re-run later in the session. btime = boot time, epoch seconds (UTC).
+now_epoch="$(date -u +%s)"
+boot_epoch="$(awk '/^btime/ {print $2}' /proc/stat 2>/dev/null)"
+if [ -n "$boot_epoch" ]; then
+  boot_iso="$(date -u -d "@$boot_epoch" +%FT%TZ)"; since_boot="$((now_epoch - boot_epoch))s"
+else
+  boot_iso="unknown"; since_boot="unknown"
+fi
+log "start $(date -u -d "@$now_epoch" +%FT%TZ) boot=$boot_iso since_boot=$since_boot pid=$$ ppid=$PPID rev=$(git -C "$DOTFILES_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
 # 1) User-level CLAUDE.md (skill routing rules)
 mkdir -p "$HOME/.claude"
@@ -19,5 +29,5 @@ for part in plugins omniroute design-tools; do
   if bash "$DOTFILES_DIR/setup/$part.sh"; then log "$part ok"; else log "$part exited non-zero"; fi
 done
 
-log "end $(date -u +%FT%TZ)"
+log "end $(date -u +%FT%TZ) took=$(( $(date -u +%s) - now_epoch ))s"
 exit 0
