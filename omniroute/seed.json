@@ -1,0 +1,12 @@
+{"providers":["nvidia", "openrouter", "groq", "mistral"],
+"nodes":[{"name":"gemini-oai","prefix":"geminioai","apiType":"chat","baseUrl":"https://generativelanguage.googleapis.com/v1beta/openai"}],
+"combos":[
+ {"name":"free-general","strategy":"priority","description":"Free, fast, non-sensitive (Super first, Gemini Flash for provider diversity)","models":[
+  "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b","openrouter/nvidia/nemotron-3.5-super-vl:free","geminioai/gemini-3.5-flash",
+  "nvidia/nvidia/nemotron-3-ultra-550b-a55b","openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"]},
+ {"name":"free-deep","strategy":"priority","description":"Free, thorough long-form, non-sensitive (Ultra first; Kimi last-resort)","models":[
+  "nvidia/nvidia/nemotron-3-ultra-550b-a55b","openrouter/nvidia/nemotron-3-ultra-550b-a55b:free","nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "geminioai/gemini-3.5-flash","nvidia/moonshotai/kimi-k3.1-pro"]},
+ {"name":"free-secure","strategy":"priority","description":"Free, no-training providers only (Groq ZDR, Mistral opt-out)","models":[
+  "groq/openai/gpt-oss-120b","groq/openai/gpt-oss-20b","mistral/mistral-medium-latest",
+  "groq/qwen/qwen3.8-27b"]}]}
