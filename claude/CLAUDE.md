@@ -14,6 +14,7 @@
 | 작업 | 1순위 | 2순위(보조) | 조건·비고 |
 |---|---|---|---|
 | 코드로 만드는 웹/앱 UI (페이지·컴포넌트) | `design-taste-frontend` (taste-skill 2.5, 개인 스킬. 플러그인판 `anthropic-skills:design-taste-frontend` 아님) | `ui-ux-pro-max` (스타일·색·폰트·UX 규칙 결정) | 프로젝트가 `@astryxdesign` 사용 → `astryx` 우선. shadcn/Tailwind 프로젝트 → `ui-styling` 보조 |
+| 시네마틱 랜딩·히어로 (영상 배경·모션 중심 마케팅 페이지) | `motionsites-web-builder` | `design-taste-frontend` (기존 프로젝트의 컴포넌트 규칙 적용) | 레퍼런스 디자인 1개를 골라 변형. 점검은 `scripts/shoot.py` + `references/review.md`. 대시보드·앱 화면·일반 컴포넌트는 위 행 사용 |
 | 디자인 토큰·디자인 시스템 | `design-system` | `design:design-system` (감사·문서화) | 토큰 3계층 유지: primitive → semantic → component |
 | DESIGN.md 파일 | `design.md` CLI (`design.md lint DESIGN.md`) | `ui-ux-pro-max` | 전달 전 lint 통과 필수 |
 | 대시보드 (사람이 읽는 데이터 페이지) | Artifact `quickstart` (intent: other) | `dataviz` | 코드베이스 안의 대시보드 → `ui-ux-pro-max`(data-dense-dashboard) + `dataviz` |
