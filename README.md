@@ -15,6 +15,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `omniroute/omniroute-mcp.sh` | `/usr/local/bin/omniroute-mcp` | MCP stdio 래퍼 |
 | `setup/extra-skills.sh` | `~/.claude/skills/` | 서드파티 프롬프트 전용 스킬. claude-illegal-codes 5종(china-maxing, aura-farming, 67, crash-out, larp), 커밋 고정 |
 | `setup/design-tools.sh` | `~/.claude/skills/` 등 | ui-ux-pro-max 스킬 7종(커밋 고정), agent-browser·DESIGN.md·Astryx CLI, Figma Context MCP |
+| `docs/checks/` | — (설치되지 않음) | 셋업 변경 후 새 세션 점검 기록(공개용 가린 사본)과 목록 [`docs/checks/README.md`](docs/checks/README.md) |
 
 ## WHY
 - 클라우드 세션 컨테이너는 세션마다 새로 만들어지므로 `~/.claude/` 아래 파일이 사라진다.
@@ -129,6 +130,7 @@ exit 0
 - 필요할 때만 쓰는 항목: OpenMontage와 RE MCP(radare2·YaraFlux)는 시작 시 실행하지 않고 `install-openmontage`, `install-remcp` 명령으로 설치한다.
 - setup script 자체는 이 저장소 밖(클라우드 환경 설정)에 있어 PR·CI를 거치지 않는다. 위 전문은 참고용 사본이며, 바꿀 때는 양쪽을 함께 고친다.
 - 수정: 브랜치 → PR → `lint` 통과 → main 머지 → 다음 새 세션부터 반영. main 직접 push는 막혀 있다.
+- 반영 확인: 셋업 변경을 머지한 뒤 새로 만든 세션에서 읽기 전용 점검을 한 번 돌리고, 결과의 가린 사본을 `docs/checks/`에 남긴다. 절차와 목록은 [`docs/checks/README.md`](docs/checks/README.md).
 - 실행 주체 판별: 로그의 `start` 줄에 `boot=`(컨테이너 부팅 시각)과 `since_boot=`(부팅 후 경과 초)가 남는다. setup script 실행이면 보통 부팅 직후(수 분 이내), 세션 중 수동 재실행이면 그보다 크다. 끝 줄의 `took=`는 소요 시간. 판별을 위해 로그를 지우지 말 것(append 전용).
 - 설치 로그: `/tmp/dotfiles-install.log`. 각 부분은 실패해도 다음 부분을 계속한다. 줄 머리의 `[plugins]`·`[omniroute]`·`[design-tools]`로 구분.
 - 버전 갱신: `setup/design-tools.sh`의 `UUPM_COMMIT`·`NPM_TOOLS`, `setup/omniroute.sh`의 `OMNIROUTE_VERSION`, `setup/extra-skills.sh`의 `ICODES_COMMIT`. 새 릴리스를 검토한 뒤에만 올린다. 예외: Astryx CLI(`@astryxdesign/cli@latest`)는 의도적으로 최신판을 따른다.
