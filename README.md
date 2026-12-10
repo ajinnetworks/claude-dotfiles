@@ -26,14 +26,107 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 
 ```bash
 #!/bin/bash
-# claude-dotfiles: clone (3 tries, 5s apart, 120s timeout each), then run install.sh; never blocks session start
-D=/tmp/dotfiles; R=https://github.com/ajinnetworks/claude-dotfiles.git
-for i in 1 2 3; do rm -rf $D; timeout 120 git clone -q --depth 1 $R $D && break; echo "dotfiles clone try $i failed" >>/tmp/dotfiles-install.log; sleep 5; done
-[ -f $D/install.sh ] && bash $D/install.sh; rm -rf $D
+# Default environment setup: runs as root when a container is built fresh.
+# Each section is a function, best-effort, with its own log under /tmp; none blocks session start.
+# Per-section start/end times: /tmp/setup-timing.log
+export HOME=/root PATH=/opt/node22/bin:/root/.local/bin:$PATH
+G=https://github.com
+tick() { echo "[$(date +%T)] $1" >>/tmp/setup-timing.log; }
+# 1. claude-dotfiles: clone (3 tries, 5s apart, 120s each), run install.sh
+s_dotfiles() {
+  local D=/tmp/dotfiles L=/tmp/dotfiles-install.log
+  for i in 1 2 3; do rm -rf $D; timeout 120 git clone -q --depth 1 $G/ajinnetworks/claude-dotfiles.git $D && break; echo "clone try $i failed" >>$L; sleep 5; done
+  [ -f $D/install.sh ] && bash $D/install.sh; rm -rf $D
+}
+# 2. taste-skill (design-taste-frontend): clone or update, symlink into ~/.claude/skills
+s_taste() {
+  local T=/root/.claude/skill-repos/taste-skill
+  if [ -d $T/.git ]; then timeout 120 git -C $T pull -q --ff-only; else mkdir -p ${T%/*}; timeout 120 git clone -q --depth 1 $G/leonxlnx/taste-skill $T; fi
+  [ -x $T/install.sh ] && bash $T/install.sh >>/tmp/taste-skill-install.log 2>&1
+}
+# 3. youtube-shorts-factory skill + its Python dependency
+s_ytshorts() {
+  local Y=/root/.claude/skills/youtube-shorts-factory
+  if [ -d $Y/.git ]; then timeout 120 git -C $Y pull -q --ff-only; else mkdir -p ${Y%/*}; timeout 120 git clone -q --depth 1 $G/ninestonelee/youtube-shorts-factory $Y; fi
+  pip install -q youtube-transcript-api >>/tmp/yt-skill-install.log 2>&1
+}
+# 4. ECC selective install (pinned 2.2.3): workflow-quality + supply-chain + 3 ML skills, no hooks
+s_ecc() {
+  local L=/tmp/ecc-install.log E="npx -y ecc-universal@2.2.3 install --target claude"
+  timeout 300 $E --modules rules-core,agents-core,commands-core,platform-configs,workflow-quality,supply-chain-domain --no-hooks >>$L 2>&1
+  timeout 300 $E --skills ml-adoption-playbook,pytorch-patterns,recsys-pipeline-architect >>$L 2>&1
+  # undo the installer's includeCoAuthoredBy=false so commit attribution stays as before
+  node -e 'const f="/root/.claude/settings.json",fs=require("fs");const s=JSON.parse(fs.readFileSync(f));delete s.includeCoAuthoredBy;fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' >>$L 2>&1
+}
+# 5. OpenMontage (on demand, not run at start): clone or update, make setup + dev deps + Piper voice, Remotion uses preinstalled Chrome
+s_openmontage() {
+  local O=/home/user/openmontage L=/tmp/openmontage-install.log
+  if [ -d $O/.git ]; then timeout 120 git -C $O pull -q --ff-only >>$L 2>&1
+  else mkdir -p /home/user; timeout 180 git clone -q --depth 1 $G/openmontageinc/openmontage $O >>$L 2>&1; fi
+  [ -f $O/Makefile ] || return 0
+  (cd $O && timeout 900 make setup) >>$L 2>&1
+  (cd $O && timeout 300 .venv/bin/python -m pip install -q -r requirements-dev.txt) >>$L 2>&1
+  mkdir -p /root/.piper/models
+  (cd $O && timeout 180 .venv/bin/python -m piper.download_voices --download-dir /root/.piper/models en_US-lessac-medium) >>$L 2>&1
+  git -C $O checkout -q -- remotion-composer/package-lock.json 2>/dev/null
+  local R=$O/remotion-composer/node_modules/.remotion/chrome-headless-shell
+  local M=$O/remotion-composer/node_modules/@remotion/renderer/dist/esm/index.mjs
+  local H=$(ls -d /opt/pw-browsers/chromium_headless_shell-*/chrome-headless-shell-linux64 2>/dev/null | tail -1)
+  local V=$(grep -o 'TESTED_VERSION = "[0-9.]*"' $M 2>/dev/null | grep -o '[0-9][0-9.]*[0-9]')
+  if [ -n "$H" ] && [ -n "$V" ]; then mkdir -p $R/linux64 && ln -sfn $H $R/linux64/chrome-headless-shell-linux64 && printf %s "$V" >$R/VERSION; fi
+}
+# 6. RE MCP (on demand, not run at start): radare2 6.2.6 + r2mcp 1.9.0 + YaraFlux (fork, pinned 1c4769d) under /opt/mcp; skipped if present
+s_remcp() {
+  local M=/opt/mcp L=/tmp/remcp-install.log; local S=$M/src Y=$M/YaraFlux
+  mkdir -p $S $M/bin $M/samples
+  if ! command -v r2mcp >/dev/null; then
+    rm -rf $S/radare2 $S/radare2-mcp
+    timeout 300 git clone -q --depth 1 -b 6.2.6 $G/radareorg/radare2 $S/radare2 >>$L 2>&1
+    timeout 300 git clone -q --depth 1 -b 1.9.0 $G/radareorg/radare2-mcp $S/radare2-mcp >>$L 2>&1
+    (cd $S/radare2 && ./configure --prefix=/usr/local && make -j"$(nproc)" && make install && ldconfig) >>$L 2>&1
+    (cd $S/radare2-mcp && ./configure --prefix=/usr/local && make -j"$(nproc)" && make install) >>$L 2>&1
+  fi
+  if [ ! -x $Y/.venv/bin/python ]; then
+    rm -rf $Y; timeout 300 git clone -q $G/lwsinclair/YaraFlux $Y >>$L 2>&1 && git -C $Y checkout -q 1c4769d >>$L 2>&1
+    if [ -f $Y/uv.lock ]; then (cd $Y && L=$L sh -c '
+      sed -i "s|^packages = \[\"yaraflux_mcp_server\", \"yaraflux_mcp_server.routers\"\]$||" pyproject.toml
+      sed -i "0,/^\[tool.black\]/s//[tool.setuptools.packages.find]\nwhere = [\"src\"]\n\n[tool.black]/" pyproject.toml
+      uv venv -q -p 3.13 .venv && uv export --frozen --no-dev --no-hashes --no-emit-project -q > .req.txt
+      uv pip install -q -p .venv/bin/python -r .req.txt && uv pip install -q -p .venv/bin/python --no-deps .') >>$L 2>&1; fi
+  fi
+  if [ -f $Y/.env ] && grep -q "^ADMIN_PASSWORD=" $Y/.env && ! grep -q "^# regenerated" $Y/.env; then
+    python3 -I - $Y/.env $Y/data <<'PY' >>$L 2>&1
+import re, secrets, sys
+p, d = sys.argv[1], sys.argv[2]; s = open(p).read()
+v = {"JWT_SECRET_KEY": secrets.token_hex(32), "ADMIN_PASSWORD": secrets.token_urlsafe(24), "DEBUG": "false", "HOST": "127.0.0.1",
+     "STORAGE_DIR": d, "YARA_RULES_DIR": d + "/rules", "YARA_SAMPLES_DIR": d + "/samples", "YARA_RESULTS_DIR": d + "/results"}
+for k, x in v.items(): s = re.sub(rf"^{k}=.*$", f"{k}={x}", s, flags=re.M)
+open(p, "w").write("# regenerated locally\n" + s)
+PY
+    chmod 600 $Y/.env; mkdir -p $Y/data
+  fi
+  printf '#!/bin/sh\ncd %s || exit 1\nexec %s/.venv/bin/python -m yaraflux_mcp_server.mcp_server --transport stdio "$@"\n' $Y $Y >$M/bin/yaraflux-mcp
+  chmod +x $M/bin/yaraflux-mcp
+  claude mcp get radare2 >/dev/null 2>&1 || claude mcp add -s user radare2 -- /usr/local/bin/r2mcp -s $M/samples >>$L 2>&1
+  claude mcp get yaraflux >/dev/null 2>&1 || claude mcp add -s user yaraflux -- $M/bin/yaraflux-mcp >>$L 2>&1
+}
+# 7. 21st MCP plugin (21st-dev/magic-mcp): MCP server + 9 UI skills; skipped if present
+s_21st() {
+  local L=/tmp/21st-plugin-install.log
+  (claude plugin marketplace list 2>/dev/null | grep -q 21st-dev || timeout 180 claude plugin marketplace add 21st-dev/magic-mcp) >>$L 2>&1
+  (claude plugin list 2>/dev/null | grep -q '21st@21st-dev' || timeout 180 claude plugin install 21st@21st-dev --scope user) >>$L 2>&1
+}
+# On-demand items (not run at start): each becomes a command to run when needed, install-<name>
+for s in openmontage remcp; do B=/usr/local/bin/install-$s
+  { echo '#!/bin/bash'; echo "export HOME=$HOME PATH=$PATH G=$G"; declare -f s_$s; echo "s_$s; echo 'done, log: /tmp/$s-install.log'"; } >$B; chmod +x $B; done
+# Run order (to drop an item, remove its name here)
+for s in dotfiles taste ytshorts ecc 21st; do tick "start $s"; s_$s; tick "end $s rc=$?"; done
 exit 0
 ```
 
-- 받아 오기: 최대 3회 시도(간격 5초, 1회 최대 120초). 실패할 때마다 로그에 `dotfiles clone try N failed`를 남긴다. 3회 모두 실패하면 설치를 건너뛰고 세션은 정상 시작된다. 이때 플러그인·OmniRoute·Codex·디자인 도구가 모두 빠진다.
+- 받아 오기: 최대 3회 시도(간격 5초, 1회 최대 120초). 실패할 때마다 `/tmp/dotfiles-install.log`에 `clone try N failed`를 남긴다. 3회 모두 실패하면 설치를 건너뛰고 세션은 정상 시작된다. 이때 플러그인·OmniRoute·Codex·디자인 도구가 모두 빠진다.
+- 구성: 항목마다 함수(`s_<이름>`)로 나뉘고, 맨 아래 실행 순서 줄의 항목(dotfiles, taste, ytshorts, ecc, 21st)만 시작 시 실행된다. 항목별 시작·종료 시각은 `/tmp/setup-timing.log`.
+- 필요할 때만 쓰는 항목: OpenMontage와 RE MCP(radare2·YaraFlux)는 시작 시 실행하지 않고 `install-openmontage`, `install-remcp` 명령으로 설치한다.
 - setup script 자체는 이 저장소 밖(클라우드 환경 설정)에 있어 PR·CI를 거치지 않는다. 위 전문은 참고용 사본이며, 바꿀 때는 양쪽을 함께 고친다.
 - 수정: 브랜치 → PR → `lint` 통과 → main 머지 → 다음 새 세션부터 반영. main 직접 push는 막혀 있다.
 - 실행 주체 판별: 로그의 `start` 줄에 `boot=`(컨테이너 부팅 시각)과 `since_boot=`(부팅 후 경과 초)가 남는다. setup script 실행이면 보통 부팅 직후(수 분 이내), 세션 중 수동 재실행이면 그보다 크다. 끝 줄의 `took=`는 소요 시간. 판별을 위해 로그를 지우지 말 것(append 전용).
