@@ -5,11 +5,12 @@
 log() { echo "[design-tools] $*" >>"$LOG"; }
 SKILLS_DIR="$HOME/.claude/skills"
 
-# Pinned versions (bump only after reviewing the new release)
+# Pinned versions (bump only after reviewing the new release).
+# Exception: @astryxdesign/cli follows @latest on purpose, so every new session gets the newest Astryx.
 UUPM_REPO="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git"
 UUPM_COMMIT="b9f48bb1bfda323a5fc64a9f0fdcb9870183be88"
 UUPM_SKILLS="ui-ux-pro-max design-system design ui-styling brand banner-design slides"
-NPM_TOOLS="agent-browser@0.45.0 @google/design.md@0.4.0 @astryxdesign/cli@0.7.17 figma-developer-mcp@0.13.2"
+NPM_TOOLS="agent-browser@0.45.0 @google/design.md@0.4.0 @astryxdesign/cli@latest figma-developer-mcp@0.13.2"
 
 mkdir -p "$SKILLS_DIR"
 
