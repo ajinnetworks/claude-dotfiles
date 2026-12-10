@@ -1,0 +1,13 @@
+# docs/checks — 새 세션 점검 기록
+
+셋업(`install.sh`, `setup/`, 환경 setup script)을 바꿔 머지한 뒤, 새로 만든 컨테이너에서 읽기 전용 점검을 한 번 돌린 기록을 모은다. 이 저장소는 공개이므로 여기에는 계정·세션 식별자, 토큰, 내부 호스트를 가린 사본만 둔다.
+
+- 파일 이름: `<대상>-check-report-<YYYY-MM-DD>.md`
+- 기록 추가 절차:
+  1. 점검 세션의 원본 보고를 비공개로 보관한다(소유자에게 첨부 전달).
+  2. 가린 사본을 이 폴더에 두고 브랜치 → PR → `lint` 통과 → main 머지.
+  3. 아래 표 맨 위에 한 줄 추가(최신순).
+
+| 날짜 | 대상 | 결과 | 관련 변경 | 기록 |
+|---|---|---|---|---|
+| 2026-12-10 | Astryx CLI (`@astryxdesign/cli@latest`) | PASS (5/5) | [PR #7](https://github.com/ajinnetworks/claude-dotfiles/pull/7) | [astryx-check-report-2026-12-10.md](astryx-check-report-2026-12-10.md) |
