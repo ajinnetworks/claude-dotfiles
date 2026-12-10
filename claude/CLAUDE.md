@@ -28,6 +28,20 @@
 | UI 스크린샷·E2E 확인 | `agent-browser` | Playwright 직접 사용 | 외부 사이트는 네트워크 정책으로 차단됨. localhost·파일만 사용 |
 | Figma → 코드 | `figma-context` MCP | `figma:figma-design-to-code` | Figma 토큰 미등록으로 현재 동작 안 함. 공식 `mcp.figma.com`도 차단됨 |
 
+## 필요할 때 설치하는 도구 (`install-*`)
+세션 시작 때 설치하지 않는 도구는 `/usr/local/bin/install-<이름>` 명령으로 둔다. 작업에 아래 도구가 필요한데 확인 명령이 실패하면, 사용자에게 묻지 말고 해당 명령을 먼저 실행한다.
+
+| 필요한 도구 | 확인 명령 | 설치 명령 | 소요·비고 |
+|---|---|---|---|
+| `agent-browser`, `design.md` CLI, Astryx CLI, `figma-context` MCP | `command -v agent-browser && command -v design.md` | `install-design-tools` | 약 20초. 위 표의 해당 행보다 먼저 실행 |
+| OmniRoute 게이트웨이·`omniroute` MCP | `command -v omniroute` | `install-omniroute` | 약 70초 |
+| radare2·YaraFlux MCP (바이너리·악성코드 분석) | `command -v r2mcp` | `install-remcp` | 첫 설치는 빌드 포함, 수 분 |
+| OpenMontage (영상 제작) | `test -d /home/user/openmontage/.venv` | `install-openmontage` | 첫 설치 수 분~15분. 백그라운드로 실행 |
+
+- 명령이 없으면(`command -v install-<이름>` 실패) 설치하지 말고 사용자에게 알린다.
+- MCP 서버는 설치한 세션에서 바로 로드되지 않는다. 설치 후 "새 세션을 시작해야 MCP를 쓸 수 있다"고 알리고, CLI로 할 수 있는 부분은 계속 진행한다.
+- 실패하면 명령이 출력한 로그 경로(`/tmp/*-install.log`, `/tmp/dotfiles-install.log`)의 끝부분을 확인해 원인을 보고한다.
+
 ## 전달 전 점검 (UI 작업)
 1. `design-taste-frontend` 사용 시 그 스킬의 checker·finish gate(`scripts/gate.mjs`) 통과. `ui-ux-pro-max` 사용 시 전달 전 체크리스트(`references/pro-rules.md`) 실행.
 2. `agent-browser`로 결과물 스크린샷 1장 찍어 눈으로 확인.
