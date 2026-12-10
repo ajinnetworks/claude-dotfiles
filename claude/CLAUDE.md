@@ -25,7 +25,7 @@
 | 로고·CI·브랜드 아이덴티티 | `design` | `brand` | 로고 생성은 외부 이미지 API(Gemini 등) 호출. 이 환경에서 호출 가능한지 확인되지 않음 |
 | 브랜드 보이스(카피) | `brand-voice:brand-voice-enforcement` | `brand` | |
 | 접근성 리뷰 | `design:accessibility-review` | `ui-ux-pro-max` (ux 도메인) | 대비 4.5:1, 키보드 접근, 터치 영역 44px |
-| UI 스크린샷·E2E 확인 | `agent-browser` | Playwright 직접 사용 | 외부 사이트는 네트워크 정책으로 차단됨. localhost·파일만 사용 |
+| UI 스크린샷·E2E 확인 | Playwright 직접 사용 (`require('playwright')`, 기본 설치) | `agent-browser` (없으면 `install-design-tools`) | 외부 사이트는 네트워크 정책으로 차단됨. localhost·파일만 사용. 사람이 볼 스크린샷은 `deviceScaleFactor: 2` |
 | Figma → 코드 | `figma-context` MCP | `figma:figma-design-to-code` | Figma 토큰 미등록으로 현재 동작 안 함. 공식 `mcp.figma.com`도 차단됨 |
 
 ## 필요할 때 설치하는 도구 (`install-*`)
@@ -44,5 +44,5 @@
 
 ## 전달 전 점검 (UI 작업)
 1. `design-taste-frontend` 사용 시 그 스킬의 checker·finish gate(`scripts/gate.mjs`) 통과. `ui-ux-pro-max` 사용 시 전달 전 체크리스트(`references/pro-rules.md`) 실행.
-2. `agent-browser`로 결과물 스크린샷 1장 찍어 눈으로 확인.
+2. Playwright로 결과물 스크린샷 1장 찍어 눈으로 확인.
 3. 확인하지 못한 값(색상·대비·성능 수치)은 "확인되지 않음"으로 표기.
