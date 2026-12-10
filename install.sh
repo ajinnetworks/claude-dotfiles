@@ -24,9 +24,24 @@ log "start $(date -u -d "@$now_epoch" +%FT%TZ) boot=$boot_iso since_boot=$since_
 mkdir -p "$HOME/.claude"
 if cp "$DOTFILES_DIR/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"; then log "CLAUDE.md installed"; else log "CLAUDE.md copy failed"; fi
 
-# 2) Parts, in the same order the inline setup script used
-for part in plugins omniroute design-tools extra-skills; do
+# 2) Parts run at every session start
+for part in plugins design-tools extra-skills; do
   if bash "$DOTFILES_DIR/setup/$part.sh"; then log "$part ok"; else log "$part exited non-zero"; fi
+done
+
+# 3) On-demand parts: not run at start (slow, and OmniRoute's first MCP start outlasts the 30s connect timeout).
+# Keep a copy of this checkout (the setup script deletes it) and write one command per part: install-<part>
+ONDEMAND_DIR=/usr/local/share/claude-dotfiles
+ONDEMAND_PARTS="omniroute"   # space-separated; add a part here to move it out of session start
+rm -rf "$ONDEMAND_DIR" && mkdir -p "$ONDEMAND_DIR" && cp -r "$DOTFILES_DIR/setup" "$DOTFILES_DIR/omniroute" "$ONDEMAND_DIR/"
+for part in $ONDEMAND_PARTS; do
+  cat >"/usr/local/bin/install-$part" <<EOF
+#!/bin/bash
+# On-demand install of the "$part" part of claude-dotfiles. Start a new session afterwards to load any MCP server it adds.
+export DOTFILES_DIR=$ONDEMAND_DIR CLAUDE_BIN=$CLAUDE_BIN LOG=$LOG
+bash "\$DOTFILES_DIR/setup/$part.sh" && echo "$part installed; log: $LOG. Start a new session to use its MCP server."
+EOF
+  chmod 755 "/usr/local/bin/install-$part" && log "install-$part ready (on demand)"
 done
 
 log "end $(date -u +%FT%TZ) took=$(( $(date -u +%s) - now_epoch ))s"
