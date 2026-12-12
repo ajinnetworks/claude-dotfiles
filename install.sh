@@ -25,7 +25,7 @@ mkdir -p "$HOME/.claude"
 if cp "$DOTFILES_DIR/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"; then log "CLAUDE.md installed"; else log "CLAUDE.md copy failed"; fi
 
 # 2) Parts run at every session start
-for part in plugins design-skills extra-skills; do
+for part in plugins design-skills extra-skills own-skills; do
   if bash "$DOTFILES_DIR/setup/$part.sh"; then log "$part ok"; else log "$part exited non-zero"; fi
 done
 
