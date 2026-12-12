@@ -58,11 +58,11 @@ vf+="zoompan=z='1+(${ZOOM_MAX}-1)*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih
 
 if [[ -n "$hook" ]]; then
   printf '%s' "$hook" > "$tmp/hook.txt"
-  vf+=",drawtext=fontfile='${font}':textfile='${tmp}/hook.txt':fontsize=64:fontcolor=white:borderw=3:bordercolor=black@0.6:x=(w-text_w)/2:y=h*0.18"
+  vf+=",drawtext=fontfile='${font}':textfile='${tmp}/hook.txt':expansion=none:fontsize=64:fontcolor=white:borderw=3:bordercolor=black@0.6:x=(w-text_w)/2:y=h*0.18"
 fi
 if [[ -n "$title" ]]; then
   printf '%s' "$title" > "$tmp/title.txt"
-  vf+=",drawtext=fontfile='${font}':textfile='${tmp}/title.txt':fontsize=40:fontcolor=white@0.9:borderw=2:bordercolor=black@0.5:x=(w-text_w)/2:y=h*0.80"
+  vf+=",drawtext=fontfile='${font}':textfile='${tmp}/title.txt':expansion=none:fontsize=40:fontcolor=white@0.9:borderw=2:bordercolor=black@0.5:x=(w-text_w)/2:y=h*0.80"
 fi
 vf+=",fade=t=out:st=${fade_out_start}:d=${FADE_OUT_SEC},format=yuv420p[v]"
 
