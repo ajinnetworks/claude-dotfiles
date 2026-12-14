@@ -10,4 +10,5 @@
 
 | 날짜 | 대상 | 결과 | 관련 변경 | 기록 |
 |---|---|---|---|---|
+| 2026-12-12 | music-shorts-factory 스킬 + 나눔 폰트 (`setup/own-skills.sh`) | PASS (6/6) | [PR #17](https://github.com/ajinnetworks/claude-dotfiles/pull/17) | [music-shorts-check-report-2026-12-12.md](music-shorts-check-report-2026-12-12.md) |
 | 2026-12-10 | Astryx CLI (`@astryxdesign/cli@latest`) | PASS (5/5) | [PR #7](https://github.com/ajinnetworks/claude-dotfiles/pull/7) | [astryx-check-report-2026-12-10.md](astryx-check-report-2026-12-10.md) |
