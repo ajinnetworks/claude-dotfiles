@@ -45,9 +45,9 @@ s_taste() { local T=/root/.claude/skill-repos/taste-skill
   [ -x $T/install.sh ] && bash $T/install.sh >>/tmp/taste-skill-install.log 2>&1
 }
 # 3. youtube-shorts-factory skill + its Python dependency (on demand, not run at start: install-ytshorts)
-s_ytshorts() { local Y=/root/.claude/skills/youtube-shorts-factory
-  if [ -d $Y/.git ]; then timeout 120 git -C $Y pull -q --ff-only; else mkdir -p ${Y%/*}; timeout 120 git clone -q --depth 1 $G/ninestonelee/youtube-shorts-factory $Y; fi
-  pip install -q youtube-transcript-api >>/tmp/yt-skill-install.log 2>&1
+s_ytshorts() { local Y=/root/.claude/skills/youtube-shorts-factory L=/tmp/ytshorts-install.log
+  if [ -d $Y/.git ]; then timeout 120 git -C $Y pull -q --ff-only >>$L 2>&1; else mkdir -p ${Y%/*}; timeout 120 git clone -q --depth 1 $G/ninestonelee/youtube-shorts-factory $Y >>$L 2>&1; fi
+  pip install -q youtube-transcript-api >>$L 2>&1
 }
 # 4. ECC selective install (pinned 2.2.3): workflow-quality + supply-chain + 3 ML skills, no hooks
 s_ecc() {
