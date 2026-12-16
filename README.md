@@ -30,11 +30,8 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 
 ```bash
 #!/bin/bash
-# Default environment setup: runs as root when a container is built fresh.
-# Each section is a function, best-effort, with its own log under /tmp; none blocks session start.
-# Per-section start/end times: /tmp/setup-timing.log
-export HOME=/root PATH=/opt/node22/bin:/root/.local/bin:$PATH
-G=https://github.com
+# Default env setup, run as root on a fresh container. Best-effort functions, logs under /tmp; times: /tmp/setup-timing.log
+export HOME=/root PATH=/opt/node22/bin:/root/.local/bin:$PATH; G=https://github.com
 tick() { echo "[$(date +%T)] $1" >>/tmp/setup-timing.log; }
 # 1. claude-dotfiles: clone (3 tries, 5s apart, 120s each), run install.sh
 s_dotfiles() {
@@ -43,14 +40,12 @@ s_dotfiles() {
   [ -f $D/install.sh ] && bash $D/install.sh; rm -rf $D
 }
 # 2. taste-skill (design-taste-frontend): clone or update, symlink into ~/.claude/skills
-s_taste() {
-  local T=/root/.claude/skill-repos/taste-skill
+s_taste() { local T=/root/.claude/skill-repos/taste-skill
   if [ -d $T/.git ]; then timeout 120 git -C $T pull -q --ff-only; else mkdir -p ${T%/*}; timeout 120 git clone -q --depth 1 $G/leonxlnx/taste-skill $T; fi
   [ -x $T/install.sh ] && bash $T/install.sh >>/tmp/taste-skill-install.log 2>&1
 }
-# 3. youtube-shorts-factory skill + its Python dependency
-s_ytshorts() {
-  local Y=/root/.claude/skills/youtube-shorts-factory
+# 3. youtube-shorts-factory skill + its Python dependency (on demand, not run at start: install-ytshorts)
+s_ytshorts() { local Y=/root/.claude/skills/youtube-shorts-factory
   if [ -d $Y/.git ]; then timeout 120 git -C $Y pull -q --ff-only; else mkdir -p ${Y%/*}; timeout 120 git clone -q --depth 1 $G/ninestonelee/youtube-shorts-factory $Y; fi
   pip install -q youtube-transcript-api >>/tmp/yt-skill-install.log 2>&1
 }
@@ -115,22 +110,29 @@ PY
   claude mcp get yaraflux >/dev/null 2>&1 || claude mcp add -s user yaraflux -- $M/bin/yaraflux-mcp >>$L 2>&1
 }
 # 7. 21st MCP plugin (21st-dev/magic-mcp): MCP server + 9 UI skills; skipped if present
-s_21st() {
-  local L=/tmp/21st-plugin-install.log
+s_21st() { local L=/tmp/21st-plugin-install.log
   (claude plugin marketplace list 2>/dev/null | grep -q 21st-dev || timeout 180 claude plugin marketplace add 21st-dev/magic-mcp) >>$L 2>&1
-  (claude plugin list 2>/dev/null | grep -q '21st@21st-dev' || timeout 180 claude plugin install 21st@21st-dev --scope user) >>$L 2>&1
-}
+  (claude plugin list 2>/dev/null | grep -q '21st@21st-dev' || timeout 180 claude plugin install 21st@21st-dev --scope user) >>$L 2>&1; }
+# 8. motionsites-web-builder skill (pinned a57e6d2) + Python Playwright matching the preinstalled Node one
+s_motionsites() { local R=/root/.claude/skill-repos/motionsites C=a57e6d245ec4982fd804db5ac38711569bdfd094 K=/root/.claude/skills/motionsites-web-builder L=/tmp/motionsites-install.log
+  [ "$(git -C $R rev-parse HEAD 2>>$L)" = $C ] || { rm -rf $R; git init $R && timeout 99 git -C $R fetch -q --depth=1 $G/Motionsites-AI/claude-skill $C && git -C $R checkout -q FETCH_HEAD;} >>$L 2>&1
+  local S=$R/plugins/motionsites-web-builder/skills/motionsites-web-builder V=$(node -p 'require("playwright/package.json").version' 2>>$L)
+  [ -f $S/SKILL.md ] && { [ -L $K ] || rm -rf $K; mkdir -p ${K%/*}; ln -sfn $S $K; }; [ -n "$V" ] && pip install -q --break-system-packages "playwright==$V" >>$L 2>&1; }
+# 9. humanizer-kr plugin (Korean rewrite skill): tracks latest default branch; add+install if absent, else update marketplace+plugin
+s_humanizer() { local L=/tmp/humanizer-kr-install.log M=humanizer-kr-marketplace; local P=humanizer-kr@$M
+  (claude plugin marketplace list 2>/dev/null | grep -q $M && timeout 180 claude plugin marketplace update $M || timeout 180 claude plugin marketplace add hjongc/humanizer-kr) >>$L 2>&1
+  (claude plugin list 2>/dev/null | grep -q $P && timeout 180 claude plugin update $P || timeout 180 claude plugin install $P --scope user) >>$L 2>&1; }
 # On-demand items (not run at start): each becomes a command to run when needed, install-<name>
-for s in openmontage remcp; do B=/usr/local/bin/install-$s
+for s in openmontage remcp ytshorts; do B=/usr/local/bin/install-$s
   { echo '#!/bin/bash'; echo "export HOME=$HOME PATH=$PATH G=$G"; declare -f s_$s; echo "s_$s; echo 'done, log: /tmp/$s-install.log'"; } >$B; chmod +x $B; done
 # Run order (to drop an item, remove its name here)
-for s in dotfiles taste ytshorts ecc 21st; do tick "start $s"; s_$s; tick "end $s rc=$?"; done
+for s in dotfiles taste ecc 21st motionsites humanizer; do tick "start $s"; s_$s; tick "end $s rc=$?"; done
 exit 0
 ```
 
 - 받아 오기: 최대 3회 시도(간격 5초, 1회 최대 120초). 실패할 때마다 `/tmp/dotfiles-install.log`에 `clone try N failed`를 남긴다. 3회 모두 실패하면 설치를 건너뛰고 세션은 정상 시작된다. 이때 플러그인·OmniRoute·Codex·디자인 도구가 모두 빠진다.
-- 구성: 항목마다 함수(`s_<이름>`)로 나뉘고, 맨 아래 실행 순서 줄의 항목(dotfiles, taste, ytshorts, ecc, 21st)만 시작 시 실행된다. 항목별 시작·종료 시각은 `/tmp/setup-timing.log`.
-- 필요할 때만 쓰는 항목: OpenMontage와 RE MCP(radare2·YaraFlux)는 시작 시 실행하지 않고 `install-openmontage`, `install-remcp` 명령으로 설치한다.
+- 구성: 항목마다 함수(`s_<이름>`)로 나뉘고, 맨 아래 실행 순서 줄의 항목(dotfiles, taste, ecc, 21st, motionsites, humanizer)만 시작 시 실행된다. 항목별 시작·종료 시각은 `/tmp/setup-timing.log`.
+- 필요할 때만 쓰는 항목: OpenMontage, RE MCP(radare2·YaraFlux), youtube-shorts-factory는 시작 시 실행하지 않고 `install-openmontage`, `install-remcp`, `install-ytshorts` 명령으로 설치한다. humanizer-kr 플러그인은 버전을 고정하지 않고 기본 브랜치 최신판을 따른다(설치돼 있으면 marketplace·플러그인 update).
 - setup script 자체는 이 저장소 밖(클라우드 환경 설정)에 있어 PR·CI를 거치지 않는다. 위 전문은 참고용 사본이며, 바꿀 때는 양쪽을 함께 고친다.
 - 수정: 브랜치 → PR → `lint` 통과 → main 머지 → 다음 새 세션부터 반영. main 직접 push는 막혀 있다.
 - 반영 확인: 셋업 변경을 머지한 뒤 새로 만든 세션에서 읽기 전용 점검을 한 번 돌리고, 결과의 가린 사본을 `docs/checks/`에 남긴다. 절차와 목록은 [`docs/checks/README.md`](docs/checks/README.md).
