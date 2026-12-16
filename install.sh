@@ -32,14 +32,14 @@ done
 # 3) On-demand parts: not run at start (slow, and OmniRoute's first MCP start outlasts the 30s connect timeout).
 # Keep a copy of this checkout (the setup script deletes it) and write one command per part: install-<part>
 ONDEMAND_DIR=/usr/local/share/claude-dotfiles
-ONDEMAND_PARTS="omniroute design-tools"   # space-separated; add a part here to move it out of session start
+ONDEMAND_PARTS="omniroute design-tools openmontage remcp ytshorts"   # space-separated; add a part here to move it out of session start
 rm -rf "$ONDEMAND_DIR" && mkdir -p "$ONDEMAND_DIR" && cp -r "$DOTFILES_DIR/setup" "$DOTFILES_DIR/omniroute" "$ONDEMAND_DIR/"
 for part in $ONDEMAND_PARTS; do
   cat >"/usr/local/bin/install-$part" <<EOF
 #!/bin/bash
 # On-demand install of the "$part" part of claude-dotfiles. Start a new session afterwards to load any MCP server it adds.
-export DOTFILES_DIR=$ONDEMAND_DIR CLAUDE_BIN=$CLAUDE_BIN LOG=$LOG
-bash "\$DOTFILES_DIR/setup/$part.sh" && echo "$part installed; log: $LOG. Start a new session to use its MCP server."
+export DOTFILES_DIR=$ONDEMAND_DIR CLAUDE_BIN=$CLAUDE_BIN LOG=/tmp/$part-install.log
+bash "\$DOTFILES_DIR/setup/$part.sh" && echo "$part installed; log: /tmp/$part-install.log. Start a new session to use its MCP server."
 EOF
   chmod 755 "/usr/local/bin/install-$part" && log "install-$part ready (on demand)"
 done
