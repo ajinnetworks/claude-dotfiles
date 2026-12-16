@@ -36,13 +36,13 @@ tick() { echo "[$(date +%T)] $1" >>/tmp/setup-timing.log; }
 # 1. claude-dotfiles: clone (3 tries, 5s apart, 120s each), run install.sh
 s_dotfiles() {
   local D=/tmp/dotfiles L=/tmp/dotfiles-install.log
-  for i in 1 2 3; do rm -rf $D; timeout 120 git clone -q --depth 1 $G/ajinnetworks/claude-dotfiles.git $D && break; echo "clone try $i failed" >>$L; sleep 5; done
-  [ -f $D/install.sh ] && bash $D/install.sh; rm -rf $D
+  for i in 1 2 3; do rm -rf $D; timeout 120 git clone -q --depth 1 $G/ajinnetworks/claude-dotfiles.git $D >>$L 2>&1 && break; echo "clone try $i failed" >>$L; sleep 5; done
+  [ -f $D/install.sh ] && bash $D/install.sh >>$L 2>&1; rm -rf $D
 }
 # 2. taste-skill (design-taste-frontend): clone or update, symlink into ~/.claude/skills
-s_taste() { local T=/root/.claude/skill-repos/taste-skill
-  if [ -d $T/.git ]; then timeout 120 git -C $T pull -q --ff-only; else mkdir -p ${T%/*}; timeout 120 git clone -q --depth 1 $G/leonxlnx/taste-skill $T; fi
-  [ -x $T/install.sh ] && bash $T/install.sh >>/tmp/taste-skill-install.log 2>&1
+s_taste() { local T=/root/.claude/skill-repos/taste-skill L=/tmp/taste-skill-install.log
+  if [ -d $T/.git ]; then timeout 120 git -C $T pull -q --ff-only >>$L 2>&1; else mkdir -p ${T%/*}; timeout 120 git clone -q --depth 1 $G/leonxlnx/taste-skill $T >>$L 2>&1; fi
+  [ -x $T/install.sh ] && bash $T/install.sh >>$L 2>&1
 }
 # 3. youtube-shorts-factory skill + its Python dependency (on demand, not run at start: install-ytshorts)
 s_ytshorts() { local Y=/root/.claude/skills/youtube-shorts-factory L=/tmp/ytshorts-install.log
