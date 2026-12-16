@@ -12,3 +12,5 @@
 |---|---|---|---|---|
 | 2026-12-12 | music-shorts-factory 스킬 + 나눔 폰트 (`setup/own-skills.sh`) | PASS (6/6) | [PR #17](https://github.com/ajinnetworks/claude-dotfiles/pull/17) | [music-shorts-check-report-2026-12-12.md](music-shorts-check-report-2026-12-12.md) |
 | 2026-12-10 | Astryx CLI (`@astryxdesign/cli@latest`) | PASS (5/5) | [PR #7](https://github.com/ajinnetworks/claude-dotfiles/pull/7) | [astryx-check-report-2026-12-10.md](astryx-check-report-2026-12-10.md) |
+
+- 메모 (2026-12-10): [PR #11](https://github.com/ajinnetworks/claude-dotfiles/pull/11) 이후 Astryx CLI는 세션 시작 때 설치되지 않고 `install-design-tools` 명령으로 설치된다. 위 2026-12-10 Astryx 기록은 PR #11 이전 상태다.
