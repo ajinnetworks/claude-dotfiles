@@ -6,7 +6,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | 경로 | 설치 위치 / 역할 | 내용 |
 |---|---|---|
 | `install.sh` | 진입점 (setup script가 실행) | CLAUDE.md 복사 후 `setup/*.sh`(plugins → design-skills → extra-skills → own-skills)를 순서대로 실행. `ONDEMAND_PARTS`(현재 omniroute, design-tools, openmontage, remcp, ytshorts)는 시작 때 실행하지 않고 `install-<part>` 명령만 만든다 |
-| `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | 디자인·UI·문서·브라우저 작업의 스킬 우선순위 |
+| `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | 디자인·UI·문서·브라우저·의사결정 작업의 스킬 우선순위 |
 | `setup/plugins.sh` | — | 플러그인: anthropics/skills 3종, legalize-kr(+MCP 차단), Codex 플러그인·CLI |
 | `setup/codex-default-model.py` | `~/.codex/config.toml` | 기본 모델을 TOML 루트에 설정(없을 때만, 기존 표 보존) |
 | `setup/deny-legalize-mcp.py` | `~/.claude/settings.json` | legalize-kr 번들 MCP 서버를 `deniedMcpServers`에 등록 |
