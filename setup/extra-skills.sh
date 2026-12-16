@@ -26,5 +26,22 @@ else
 fi
 rm -rf "$src"
 
+# MagnusTautra/agent-debate-skill (MIT). Reviewed: SKILL.md at repo root, no executable code.
+# Installs SKILL.md + LICENSE only (README is not used by the skill).
+ADEBATE_REPO="https://github.com/MagnusTautra/agent-debate-skill.git"
+ADEBATE_COMMIT="c5580364666d3f97a418bab5a667c1121e2de7ba"
+ADEBATE_NAME="agent-debate"
+
+src="$(mktemp -d)"
+if (cd "$src" && git init -q && git fetch -q --depth 1 "$ADEBATE_REPO" "$ADEBATE_COMMIT" && git checkout -q FETCH_HEAD) >>"$LOG" 2>&1 \
+   && [ -f "$src/SKILL.md" ]; then
+  rm -rf "${SKILLS_DIR:?}/$ADEBATE_NAME" && mkdir -p "$SKILLS_DIR/$ADEBATE_NAME" \
+    && cp "$src/SKILL.md" "$src/LICENSE" "$SKILLS_DIR/$ADEBATE_NAME/" \
+    && log "$ADEBATE_NAME installed"
+else
+  log "$ADEBATE_NAME fetch failed"
+fi
+rm -rf "$src"
+
 log "done"
 exit 0
