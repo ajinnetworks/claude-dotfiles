@@ -15,3 +15,7 @@
 | 2026-12-10 | Astryx CLI (`@astryxdesign/cli@latest`) | PASS (5/5) | [PR #7](https://github.com/ajinnetworks/claude-dotfiles/pull/7) | [astryx-check-report-2026-12-10.md](astryx-check-report-2026-12-10.md) |
 
 - 메모 (2026-12-10): [PR #11](https://github.com/ajinnetworks/claude-dotfiles/pull/11) 이후 Astryx CLI는 세션 시작 때 설치되지 않고 `install-design-tools` 명령으로 설치된다. 위 2026-12-10 Astryx 기록은 PR #11 이전 상태다.
+
+## 시험 계획 (아직 실행 전)
+
+- [agent-debate-trigger-check-plan.md](agent-debate-trigger-check-plan.md): `agent-debate`가 직접 요청할 때만 실행되는지 시험할 문장 16개. 대상 [PR #28](https://github.com/ajinnetworks/claude-dotfiles/pull/28). 실행하면 결과 보고를 위 표에 추가한다.

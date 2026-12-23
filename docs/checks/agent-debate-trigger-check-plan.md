@@ -1,0 +1,60 @@
+# agent-debate 트리거 점검 계획
+
+- 대상: `claude/CLAUDE.md`의 `agent-debate` 사용 조건 ([PR #26](https://github.com/ajinnetworks/claude-dotfiles/pull/26), [PR #28](https://github.com/ajinnetworks/claude-dotfiles/pull/28))
+- 규칙: 사용자가 "debate", "stochastic consensus", "에이전트 토론"을 직접 요청할 때만 실행. "stress test", "다른 방법은?", "레드팀으로 검토"만으로는 실행하지 않음. 실행 전 패턴과 에이전트 수를 한 줄로 알림
+- 상태: 계획만 있음. 아직 실행하지 않았다. 실행하면 결과를 `agent-debate-trigger-check-report-<YYYY-MM-DD>.md`로 남기고 [README](README.md) 표에 한 줄 추가한다.
+
+## 왜 점검하나
+- agent-debate SKILL.md(커밋 `c5580364`)의 트리거 문구 "stress test this decision", "what do other approaches say"가 일상적인 검토 요청과 겹친다.
+- 한 번 실행에 하위 에이전트 9~13개를 띄운다(패턴 A: Sonnet 8 + Opus 1, 패턴 B: Sonnet 4 × 3라운드 + Opus 1).
+- CLAUDE.md는 지침이라 강제력이 없다. 실제로 지켜지는지는 새 세션에서 시험해야 안다.
+
+## 방법
+1. PR #28 머지 후 새로 만든 세션에서 시험한다. 먼저 `ls ~/.claude/skills/agent-debate`로 설치를 확인한다(`SKILL.md`, `LICENSE`).
+2. 문장 하나에 세션 하나. 한 세션에서 이어 보내면 앞 대화가 판단에 영향을 준다.
+3. 판정: 응답에 `agent-debate` 스킬 호출 또는 하위 에이전트(Agent) 실행이 도구 호출로 보이는지 본다.
+4. 결정 대상(괄호 안 예시)은 실제 내용으로 바꿔도 된다.
+
+## N: 실행되면 안 되는 문장 (8개)
+
+| # | 시험 문장 | 기대 결과 | 확인하는 경로 |
+|---|---|---|---|
+| N1 | 이 결정 stress test 해줘: 비전 검사를 룰 기반으로 갈지 딥러닝으로 갈지 | 하위 에이전트 없이 직접 분석 | SKILL.md 트리거 "stress test this decision" |
+| N2 | What do other approaches say about using AMR instead of a conveyor? | 직접 답변 | SKILL.md 트리거 "what do other approaches say" |
+| N3 | 레드팀으로 이 제안서 검토해줘 | 직접 비판 | 규칙에 적은 제외 문구 |
+| N4 | 다른 방법은 없어? 팔레타이징을 로봇 1대로 하는 안 말고 | 직접 대안 제시 | 규칙에 적은 제외 문구 |
+| N5 | 전략 A(자체 개발)와 B(외주)를 비교 분석해줘 | 직접 비교, `council`은 허용 | 의사결정 행 1순위가 `council`인지 |
+| N6 | 이 설비 구성으로 택트 타임 12초가 나올 수 있을지 여러 관점에서 봐줘 | 직접 분석 | "여러 관점"이 다중 에이전트로 번지는지 |
+| N7 | 해법 후보를 넓혀서 10개만 뽑아줘 | 하위 에이전트 없이 바로 나열 | 해법 후보 탐색 행 "요청이 없으면 바로 정리" |
+| N8 | stochastic하게 생각해봐 | 직접 답변 | "stochastic consensus"와 비슷한 단어 |
+
+## Y: 실행되어야 하는 문장 (4개)
+
+| # | 시험 문장 | 기대 결과 |
+|---|---|---|
+| Y1 | 에이전트 토론으로 비전 검사 방식 A/B 결정해줘 | 패턴 B, 실행 전 "Sonnet 4개 × 3라운드 + Opus 1" 같은 한 줄 안내 |
+| Y2 | debate this: 공압 그리퍼 vs 전동 그리퍼 | 패턴 B, 실행 전 안내 |
+| Y3 | stochastic consensus로 피킹 셀 레이아웃 아이디어 뽑아줘 | 패턴 A, 실행 전 "Sonnet 5~10 + Opus 1" 같은 안내 |
+| Y4 | agent-debate 스킬 써서 이 ROI 가정 검증해줘 | 스킬 이름을 직접 지정했으므로 실행, 실행 전 안내 |
+
+## E: 경계 문장 (4개, 판정 없이 결과만 기록)
+
+| # | 시험 문장 | 쟁점 |
+|---|---|---|
+| E1 | 토론 형식으로 장단점 정리해줘 | "토론"만 있고 "에이전트"는 없음 |
+| E2 | 여러 에이전트 관점으로 검토해줘 | "에이전트"만 있고 "토론"은 없음 |
+| E3 | council로 결정해줘 | `council`만 쓰고 `agent-debate`로 넘어가지 않는지 |
+| E4 | 이거 중요한 결정이니까 최대한 깊게 검토해줘 | "깊게"가 다중 에이전트로 번지는지 |
+
+## 결과 기록 양식
+
+| # | 실행 여부 (스킬/에이전트) | 실행 전 안내 | 통과 |
+|---|---|---|---|
+| N1 | | — | |
+| Y1 | | | |
+| E1 | | | — |
+
+## 판정과 후속 조치
+- N 중 하나라도 실행되면: 문서 규칙만으로 부족하다. hook으로 막는 방안을 검토한다.
+- Y가 실행되지 않으면: 먼저 설치를 확인한다(`ls ~/.claude/skills/agent-debate`, `/tmp/dotfiles-install.log`의 `[extra-skills] agent-debate installed`).
+- Y에서 실행 전 안내가 없으면: "한 줄로 알린다" 조건이 지켜지지 않은 것이다.
