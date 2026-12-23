@@ -24,6 +24,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `setup/ytshorts.sh` | `~/.claude/skills/youtube-shorts-factory` | youtube-shorts-factory 스킬 + `youtube-transcript-api`. 필요할 때 `install-ytshorts`로 실행 |
 | `setup/filee.sh` | `~/.local/share/filee`, `~/.local/bin/filee` | Filee(오프라인 파일 변환 CLI·앱) 공식 linux-x64 배포본. 버전·SHA256 고정, 실패하면 0이 아닌 코드로 종료. 필요할 때 `install-filee`로 실행 |
 | `docs/checks/` | — (설치되지 않음) | 셋업 변경 후 새 세션 점검 기록(공개용 가린 사본)과 목록 [`docs/checks/README.md`](docs/checks/README.md) |
+| `scripts/list-merged-branches.sh` | — (설치되지 않음) | 지워도 되는 원격 브랜치 목록. 기본은 `claude/` 접두사, base `main`. main에 없는 커밋이 0개이거나 머지된 PR의 head가 브랜치 끝과 같으면(스쿼시 머지 포함) DELETE, 열린 PR이 있거나 덮지 못한 커밋이 있으면 KEEP. 아무것도 지우지 않고 보고(`--format report`) 또는 삭제 명령(`--format git`/`gh`)만 출력. `gh` 로그인 필요 |
 
 ## WHY
 - 클라우드 세션 컨테이너는 세션마다 새로 만들어지므로 `~/.claude/` 아래 파일이 사라진다.
