@@ -4,7 +4,7 @@
 #
 # A branch is DELETE when either
 #   - it has no commits that the base lacks (normal merge), or
-#   - a merged PR's head is exactly the branch tip (squash or rebase merge).
+#   - a PR merged into the base has the branch tip as its head (squash or rebase merge).
 # It is KEEP when it has an open PR, or commits that no merged PR covers.
 #
 # Usage: scripts/list-merged-branches.sh [--repo OWNER/NAME] [--prefix claude/] [--base main] [--format report|git|gh]
@@ -44,10 +44,10 @@ OWNER="${REPO%%/*}"
 
 # classify BRANCH TIP_SHA -> prints "DELETE|KEEP<TAB>branch<TAB>reason"
 classify() {
-  local branch="$1" tip="$2" ahead prs state num merged head
+  local branch="$1" tip="$2" ahead prs state num merged head base
   prs="$("$GH" api "repos/$REPO/pulls?state=all&head=$OWNER:$branch&per_page=100" \
-    --jq '.[] | "\(.state) \(.number) \(.merged_at // "-") \(.head.sha)"')" || die "could not list PRs for $branch"
-  while read -r state num merged head; do
+    --jq '.[] | "\(.state) \(.number) \(.merged_at // "-") \(.head.sha) \(.base.ref)"')" || die "could not list PRs for $branch"
+  while read -r state num merged head base; do
     [ -n "${state:-}" ] || continue
     if [ "$state" = "open" ]; then printf 'KEEP\t%s\topen PR #%s\n' "$branch" "$num"; return; fi
   done <<<"$prs"
@@ -56,13 +56,14 @@ classify() {
   [[ "$ahead" =~ ^[0-9]+$ ]] || die "unexpected compare result for $branch: $ahead"
   if [ "$ahead" -eq 0 ]; then printf 'DELETE\t%s\tno commits beyond %s\n' "$branch" "$BASE"; return; fi
 
-  while read -r state num merged head; do
+  while read -r state num merged head base; do
     [ -n "${state:-}" ] || continue
-    if [ "$merged" != "-" ] && [ "$head" = "$tip" ]; then
+    # The PR must have merged into the selected base, not into some other branch.
+    if [ "$merged" != "-" ] && [ "$head" = "$tip" ] && [ "$base" = "$BASE" ]; then
       printf 'DELETE\t%s\tsquash/rebase merged in PR #%s (%s commits not on %s by hash)\n' "$branch" "$num" "$ahead" "$BASE"; return
     fi
   done <<<"$prs"
-  printf 'KEEP\t%s\t%s commits not on %s, no merged PR at this tip\n' "$branch" "$ahead" "$BASE"
+  printf 'KEEP\t%s\t%s commits not on %s, no PR merged into %s at this tip\n' "$branch" "$ahead" "$BASE" "$BASE"
 }
 
 # Read the list first so a failed gh call stops the script instead of reporting zero branches.
@@ -87,9 +88,15 @@ case "$FORMAT" in
   report)
     for line in "${results[@]+"${results[@]}"}"; do printf '%s\n' "$line"; done
     echo "# $REPO: ${#deletable[@]} to delete, $(( ${#results[@]} - ${#deletable[@]} )) to keep (prefix '$PREFIX', base '$BASE'). Nothing was deleted." >&2 ;;
+  # Commands name the inspected repository (not "origin") and shell-quote every branch name,
+  # so pasting them can neither hit another remote nor run anything hidden in a name.
   git)
-    [ ${#deletable[@]} -gt 0 ] && printf 'git push origin --delete %s\n' "${deletable[*]}" ;;
+    if [ ${#deletable[@]} -gt 0 ]; then
+      printf 'git push %q --delete' "https://github.com/$REPO.git"
+      printf ' %q' "${deletable[@]}"
+      printf '\n'
+    fi ;;
   gh)
-    for b in "${deletable[@]+"${deletable[@]}"}"; do printf 'gh api -X DELETE "repos/%s/git/refs/heads/%s"\n' "$REPO" "$b"; done ;;
+    for b in "${deletable[@]+"${deletable[@]}"}"; do printf 'gh api -X DELETE %q\n' "repos/$REPO/git/refs/heads/$b"; done ;;
 esac
 exit 0

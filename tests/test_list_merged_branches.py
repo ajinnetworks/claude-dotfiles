@@ -35,13 +35,17 @@ def answers():
         return f"repos/{REPO}/compare/main...{branch}"
 
     return {
-        pr("claude/merged"): "closed 1 2026-12-01T00:00:00Z aaa",
+        pr("claude/merged"): "closed 1 2026-12-01T00:00:00Z aaa main",
         cmp("claude/merged"): "0",
-        pr("claude/squashed"): "closed 2 2026-12-02T00:00:00Z bbb",
+        pr("claude/squashed"): "closed 2 2026-12-02T00:00:00Z bbb main",
         cmp("claude/squashed"): "3",
-        pr("claude/moved-on"): "closed 3 2026-12-03T00:00:00Z old",
+        pr("claude/moved-on"): "closed 3 2026-12-03T00:00:00Z old main",
         cmp("claude/moved-on"): "1",
-        pr("claude/open-pr"): "open 4 - ddd",
+        pr("claude/open-pr"): "open 4 - ddd main",
+        pr("claude/to-develop"): "closed 5 2026-12-04T00:00:00Z ggg develop",
+        cmp("claude/to-develop"): "4",
+        pr("claude/$(id>pwned)"): "",
+        cmp("claude/$(id>pwned)"): "0",
         pr("claude/no-pr"): "",
         cmp("claude/no-pr"): "2",
     }
@@ -60,6 +64,7 @@ class ListMergedBranchesTest(unittest.TestCase):
                 "branches": [
                     "main m0", "feature/other f0", "claude/merged aaa", "claude/squashed bbb",
                     "claude/moved-on new", "claude/open-pr ddd", "claude/no-pr eee",
+                    "claude/to-develop ggg", "claude/$(id>pwned) hhh",
                 ],
                 "answers": answers(),
             }))
@@ -95,10 +100,32 @@ class ListMergedBranchesTest(unittest.TestCase):
         self.assertNotIn("main", report)
         self.assertNotIn("feature/other", report)
 
-    def test_git_format_lists_only_deletable_branches(self):
+    def test_it_should_keep_branch_whose_pr_merged_into_another_base(self):
+        self.assertEqual(self.report()["claude/to-develop"], "KEEP")
+
+    def test_git_format_targets_inspected_repo_not_origin(self):
         result = self.run_script("--format", "git")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "git push origin --delete claude/merged claude/squashed")
+        self.assertEqual(
+            result.stdout.strip(),
+            "git push https://github.com/acme/dotfiles.git --delete "
+            "claude/merged claude/squashed claude/\\$\\(id\\>pwned\\)",
+        )
+
+    def run_generated(self, fmt):
+        """Run the generated commands with git and gh stubbed out; return whether the name ran as code."""
+        result = self.run_script("--format", fmt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            preamble = "git() { :; }; gh() { :; }\n"
+            subprocess.run(["bash", "-c", preamble + result.stdout], cwd=tmp, check=True, timeout=30)
+            return (pathlib.Path(tmp) / "pwned").exists()
+
+    def test_generated_git_command_does_not_run_code_in_branch_names(self):
+        self.assertFalse(self.run_generated("git"))
+
+    def test_generated_gh_commands_do_not_run_code_in_branch_names(self):
+        self.assertFalse(self.run_generated("gh"))
 
     def test_it_should_fail_when_gh_fails(self):
         result = self.run_script(fail=True)
