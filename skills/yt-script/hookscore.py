@@ -15,7 +15,10 @@ hooks from real ones well, and it separates a creator's own hits from their own 
 all. Treat a low score as a reason to look again, never a high score as a promise.
 
 KOREAN. Korean hooks are scored with the word lists in korean.py. Those were written by hand and are NOT
-calibrated against real videos, so use them to rank your own options, not as an absolute grade.
+calibrated against real videos, so use them to rank your own options, not as an absolute grade. Repeating
+markers (여러분, ~세요, ~나요) stops adding after two, greeting and subscribe/like filler (안녕하세요,
+구독과 좋아요) is penalised, and a run of bare marker words is trimmed as keyword stuffing. Pure English
+(no Hangul) scores exactly as upstream.
 """
 import json, os, re, sys
 
@@ -38,27 +41,36 @@ def words(t): return re.findall(r"[a-z0-9'%$.가-힣]+", t.lower())
 def specificity(t):
     w = words(t)
     if not w: return 0
-    nums = len((korean.CONCRETE if korean.is_korean(t) else CONCRETE).findall(t))
+    ko = korean.is_korean(t)
+    nums = len((korean.CONCRETE if ko else CONCRETE).findall(t))
     vague = sum(1 for x in w if x in VAGUE or korean.is_vague(x))
     filler = sum(1 for x in w if x in FILLER or x in korean.FILLER or korean.stem(x) in korean.FILLER)
     s = 34 + nums * 22 - vague * 16 - filler * 5
     # proper nouns that are not sentence-initial read as named things
     s += min(18, 6 * sum(1 for x in t.split()[1:] if x[:1].isupper()))
+    if ko: s -= 10 * len(korean.CTA.findall(t))     # greeting / subscribe / like pitch says nothing specific
     return max(0, min(100, s))
 
 def address(t):
     head = " ".join(t.split()[:6])
     n = len(YOU.findall(t)) + len(korean.YOU.findall(t))
     first = 30 if YOU.search(head) or korean.YOU.search(head) else 0
+    if korean.is_korean(t):
+        n = min(n, 2)                               # repeating 여러분/~세요/~나요 does not keep adding
+        cta = len(korean.CTA.findall(t))
+        if cta: first = 0
+        return max(0, min(100, 26 + n * 20 + first - cta * 10))
     return max(0, min(100, 26 + n * 20 + first))
 
 def stakes(t):
     n = len(STAKE.findall(t)) + len(korean.STAKE.findall(t))
+    if korean.is_korean(t): n = min(n, 2)
     concrete = korean.CONCRETE if korean.is_korean(t) else CONCRETE
     return max(0, min(100, 22 + n * 26 + (14 if concrete.search(t) else 0)))
 
 def curiosity(t):
     n = len(CURIOSITY.findall(t)) + len(korean.CURIOSITY.findall(t))
+    if korean.is_korean(t): n = min(n, 2)
     q = 18 if t.strip().endswith("?") else 0
     # a hook that resolves itself has no gap left
     closed = -18 if re.search(r"\b(because|so that|which means)\b", t, re.I) or korean.CLOSED.search(t) else 0
@@ -92,6 +104,12 @@ def classify(t):
 
 def score(t):
     parts = {n: fn(t) for n, fn in PROPS}
+    if korean.is_korean(t):
+        # A list of bare markers (당신 여러분 본인 왜 절대 1 2 3) is keyword stuffing, not a hook.
+        excess = max(0, korean.bare_markers(t) - 3)
+        if excess:
+            for key in ("SPECIFICITY", "ADDRESS", "STAKES", "CURIOSITY"):
+                parts[key] = max(0, parts[key] - 8 * excess)
     vals = list(parts.values())
     verdict = round(0.6 * (sum(vals) / len(vals)) + 0.4 * min(vals))
     name, hits = classify(t)
