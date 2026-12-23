@@ -5,7 +5,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 ## WHAT
 | 경로 | 설치 위치 / 역할 | 내용 |
 |---|---|---|
-| `install.sh` | 진입점 (setup script가 실행) | CLAUDE.md 복사 후 `setup/*.sh`(plugins → design-skills → extra-skills → own-skills)를 순서대로 실행. `ONDEMAND_PARTS`(현재 omniroute, design-tools, openmontage, remcp, ytshorts)는 시작 때 실행하지 않고 `install-<part>` 명령만 만든다 |
+| `install.sh` | 진입점 (setup script가 실행) | CLAUDE.md 복사 후 `setup/*.sh`(plugins → design-skills → extra-skills → own-skills)를 순서대로 실행. `ONDEMAND_PARTS`(현재 omniroute, design-tools, openmontage, remcp, ytshorts, filee)는 시작 때 실행하지 않고 `install-<part>` 명령만 만든다 |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | 디자인·UI·문서·브라우저·의사결정 작업의 스킬 우선순위 |
 | `setup/plugins.sh` | — | 플러그인: anthropics/skills 3종, legalize-kr(+MCP 차단), Codex 플러그인·CLI |
 | `setup/codex-default-model.py` | `~/.codex/config.toml` | 기본 모델을 TOML 루트에 설정(없을 때만, 기존 표 보존) |
@@ -22,6 +22,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `setup/openmontage.sh` | `/home/user/openmontage` | OpenMontage(영상 제작): make setup, 개발 의존성, Piper 음성, Remotion이 기본 설치 Chrome을 쓰도록 연결. 필요할 때 `install-openmontage`로 실행(첫 설치 수 분~15분) |
 | `setup/remcp.sh` | `/opt/mcp`, `/usr/local` | radare2 6.2.6 + r2mcp 1.9.0 + YaraFlux(커밋 1c4769d) 빌드·설치, `radare2`·`yaraflux` MCP 등록. 필요할 때 `install-remcp`로 실행(첫 설치는 빌드 포함 수 분) |
 | `setup/ytshorts.sh` | `~/.claude/skills/youtube-shorts-factory` | youtube-shorts-factory 스킬 + `youtube-transcript-api`. 필요할 때 `install-ytshorts`로 실행 |
+| `setup/filee.sh` | `~/.local/share/filee`, `~/.local/bin/filee` | Filee(오프라인 파일 변환 CLI·앱) 공식 linux-x64 배포본. 버전·SHA256 고정, 실패하면 0이 아닌 코드로 종료. 필요할 때 `install-filee`로 실행 |
 | `docs/checks/` | — (설치되지 않음) | 셋업 변경 후 새 세션 점검 기록(공개용 가린 사본)과 목록 [`docs/checks/README.md`](docs/checks/README.md) |
 
 ## WHY
@@ -84,7 +85,7 @@ exit 0
 - 실행 주체 판별: 로그의 `start` 줄에 `boot=`(컨테이너 부팅 시각)과 `since_boot=`(부팅 후 경과 초)가 남는다. setup script 실행이면 보통 부팅 직후(수 분 이내), 세션 중 수동 재실행이면 그보다 크다. 끝 줄의 `took=`는 소요 시간. 판별을 위해 로그를 지우지 말 것(append 전용).
 - 필요할 때만 설치하는 부분: `install.sh`의 `ONDEMAND_PARTS`. 세션 시작 때 실행하지 않고, 저장소 사본을 `/usr/local/share/claude-dotfiles`에 남긴 뒤 `/usr/local/bin/install-<part>` 명령을 만든다. OmniRoute를 여기로 옮긴 이유: npm 설치에 깨끗한 컨테이너 기준 약 70초가 들고, 첫 MCP 기동(비밀번호 설정·키 발급·재시작 2회)이 Claude의 MCP 연결 제한 30초를 넘겨 매 세션 연결에 실패했다. design-tools(agent-browser·DESIGN.md·Astryx CLI, Figma Context MCP)는 npm 설치가 약 20초로 design-tools 시간의 대부분이라 옮겼고, 기본 라우팅에 쓰는 ui-ux-pro-max 스킬은 `setup/design-skills.sh`로 분리해 시작 때 그대로 설치한다. 그래서 Astryx 최신판도 세션마다가 아니라 `install-design-tools`를 실행할 때 받는다. 실행 후 새 세션을 시작해야 `omniroute` MCP가 로드된다. `claude/CLAUDE.md`의 "필요할 때 설치하는 도구" 표가 Claude에게 언제 어떤 `install-*`를 실행할지 알려 준다.
 - 설치 로그: 시작 시 실행되는 부분은 `/tmp/dotfiles-install.log`. 각 부분은 실패해도 다음 부분을 계속한다. 줄 머리의 `[plugins]`·`[design-skills]`·`[extra-skills]`·`[own-skills]`로 구분. `install-<part>`로 실행하는 부분은 `/tmp/<part>-install.log`(예: `/tmp/omniroute-install.log`)에 따로 남고, 명령이 끝날 때 그 경로를 출력한다.
-- 버전 갱신: `setup/design-skills.sh`의 `UUPM_COMMIT`, `setup/design-tools.sh`의 `NPM_TOOLS`, `setup/omniroute.sh`의 `OMNIROUTE_VERSION`, `setup/extra-skills.sh`의 `ICODES_COMMIT`·`ADEBATE_COMMIT`. 새 릴리스를 검토한 뒤에만 올린다. 예외: Astryx CLI(`@astryxdesign/cli@latest`)는 의도적으로 최신판을 따른다.
+- 버전 갱신: `setup/design-skills.sh`의 `UUPM_COMMIT`, `setup/design-tools.sh`의 `NPM_TOOLS`, `setup/omniroute.sh`의 `OMNIROUTE_VERSION`, `setup/extra-skills.sh`의 `ICODES_COMMIT`·`ADEBATE_COMMIT`, `setup/filee.sh`의 `FILEE_VERSION`·`FILEE_SHA256`(함께 변경). 새 릴리스를 검토한 뒤에만 올린다. 예외: Astryx CLI(`@astryxdesign/cli@latest`)는 의도적으로 최신판을 따른다.
 - 자체 스킬 추가: `skills/<이름>/SKILL.md` 폴더를 만들면 `setup/own-skills.sh`가 다음 세션부터 설치한다. 스킬 안의 `*.sh`도 CI의 bash -n·ShellCheck 대상이다.
 - 로컬 점검: `bash -n` + `shellcheck` (모든 `*.sh`), 필요하면 깨끗한 컨테이너에서 `bash install.sh` 실행.
 - CI: PR마다 `.github/workflows/check.yml`의 `lint` 잡 실행(bash -n, ShellCheck, 필수 파일·실행 권한, Python·JSON·JS 문법, `tests/` 단위 테스트, 비밀정보 패턴).
