@@ -8,6 +8,7 @@
 - 사용자가 스킬·도구를 직접 지정하면 그것을 쓴다.
 - 작업 하나에 주 스킬 1개, 보조 스킬은 최대 1개.
 - Adobe·Canva·Gamma·MiriCanvas·Wix는 사용자가 이름을 말할 때만 쓴다.
+- `agent-debate`는 사용자가 "debate", "stochastic consensus", "에이전트 토론"처럼 직접 요청할 때만 쓴다. "stress test", "다른 방법은?", "레드팀으로 검토" 같은 말만으로는 쓰지 않는다(하위 에이전트 9~13개를 띄워 비용이 크다). 쓰기 전에 패턴과 띄울 에이전트 수를 한 줄로 알린다.
 
 ## 작업별 우선순위 (1순위 = 기본값)
 
@@ -27,8 +28,8 @@
 | 접근성 리뷰 | `design:accessibility-review` | `ui-ux-pro-max` (ux 도메인) | 대비 4.5:1, 키보드 접근, 터치 영역 44px |
 | UI 스크린샷·E2E 확인 | Playwright 직접 사용 (`require('playwright')`, 기본 설치) | `agent-browser` (없으면 `install-design-tools`) | 외부 사이트는 네트워크 정책으로 차단됨. localhost·파일만 사용. 사람이 볼 스크린샷은 `deviceScaleFactor: 2` |
 | Figma → 코드 | `figma-context` MCP | `figma:figma-design-to-code` | Figma 토큰 미등록으로 현재 동작 안 함. 공식 `mcp.figma.com`도 차단됨 |
-| 의사결정·트레이드오프 (후보 2~5개 중 선택, go/no-go) | `council` | `agent-debate` 패턴 B (반박을 여러 라운드 주고받아야 할 때) | council은 하위 에이전트 3개라 비용이 가장 적다. 패턴 B는 Sonnet 4개 × 3라운드 + Opus 1. 30초 안에 답이 나오는 질문은 스킬 없이 바로 답 |
-| 해법 후보 탐색 (선택지를 넓힐 때, 프롬프트 프레이밍 비교) | `agent-debate` 패턴 A | — | Sonnet 5~10 + Opus 1, 토큰 소모 큼. 득표 수는 판단 근거일 뿐 결정이 아님 |
+| 의사결정·트레이드오프 (후보 2~5개 중 선택, go/no-go) | `council` | `agent-debate` 패턴 B (반박을 여러 라운드 주고받아야 할 때, 직접 요청 시에만) | council은 하위 에이전트 3개라 비용이 가장 적다. 패턴 B는 Sonnet 4개 × 3라운드 + Opus 1. 30초 안에 답이 나오는 질문은 스킬 없이 바로 답 |
+| 해법 후보 탐색 (선택지를 넓힐 때, 프롬프트 프레이밍 비교) | `agent-debate` 패턴 A (직접 요청 시에만) | — | Sonnet 5~10 + Opus 1, 토큰 소모 큼. 득표 수는 판단 근거일 뿐 결정이 아님. 직접 요청이 없으면 하위 에이전트 없이 선택지를 바로 정리 |
 
 ## 필요할 때 설치하는 도구 (`install-*`)
 세션 시작 때 설치하지 않는 도구는 `/usr/local/bin/install-<이름>` 명령으로 둔다. 작업에 아래 도구가 필요한데 확인 명령이 실패하면, 사용자에게 묻지 말고 해당 명령을 먼저 실행한다.
