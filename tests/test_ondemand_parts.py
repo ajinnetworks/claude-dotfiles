@@ -33,7 +33,7 @@ class OndemandPartsTest(unittest.TestCase):
                 self.assertRegex(text, r'\$\{LOG:\?\}', f"{part}.sh must fail fast without LOG")
 
     def test_moved_parts_are_on_demand(self):
-        for part in ("openmontage", "remcp", "ytshorts"):
+        for part in ("openmontage", "remcp", "ytshorts", "filee"):
             with self.subTest(part=part):
                 self.assertIn(part, ondemand_parts())
 
