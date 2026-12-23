@@ -14,8 +14,9 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `omniroute/seed.json`, `seed.mjs` | `/usr/local/share/omniroute/` | 프로바이더·콤보 시드 |
 | `omniroute/omniroute-mcp.sh` | `/usr/local/bin/omniroute-mcp` | MCP stdio 래퍼 |
 | `setup/extra-skills.sh` | `~/.claude/skills/` | 서드파티 프롬프트 전용 스킬. claude-illegal-codes 5종(china-maxing, aura-farming, 67, crash-out, larp), agent-debate(다중 에이전트 토론, SKILL.md·LICENSE만), 커밋 고정 |
-| `setup/own-skills.sh` | `~/.claude/skills/` | 이 저장소의 `skills/*/` 를 복사(SKILL.md 있는 폴더만). music-shorts-factory용 한글 폰트(fonts-nanum)가 없으면 apt로 설치(약 3초) |
+| `setup/own-skills.sh` | `~/.claude/skills/`, `~/.agents/skills/` | 이 저장소의 `skills/*/` 를 복사(SKILL.md 있는 폴더만). `yt-*`는 Codex용 경로에도 복사. music-shorts-factory용 한글 폰트(fonts-nanum)가 없으면 apt로 설치(약 3초) |
 | `skills/music-shorts-factory/` | `~/.claude/skills/music-shorts-factory/` | 자체 보유 곡으로 60초 음악감상 쇼츠 제작 스킬. youtube-shorts-factory를 음악용으로 고친 버전. `scripts/assemble.sh`(ffmpeg 조립)는 세션 시작 때 실행되지 않는다 |
+| `skills/yt-*/` (11종) | `~/.claude/skills/`, `~/.agents/skills/`(Codex) | 유튜브 운영 스킬. [youtube-agent-skill](https://github.com/jakeschincariol/youtube-agent-skill)(MIT) 커밋 a2feb21을 복사해 한국어 지원을 추가한 버전. 한국어 규칙은 `skills/yt-script/korean.py`와 `hooks.json`의 `match_ko`. 도구끼리 서로 import하므로 11개를 함께 둔다. 한국어 점수는 실제 영상으로 보정하지 않았다 |
 | `setup/design-skills.sh` | `~/.claude/skills/` | ui-ux-pro-max 스킬 7종(커밋 고정). 세션 시작 때 실행(약 1초) |
 | `setup/design-tools.sh` | npm 전역, `~/.claude/skills/` 등 | agent-browser·DESIGN.md·Astryx CLI(+ agent-browser·Astryx 스킬), Figma Context MCP. 필요할 때 `install-design-tools`로 실행(npm 약 20초, 세션 시작 때는 실행 안 함) |
 | `setup/openmontage.sh` | `/home/user/openmontage` | OpenMontage(영상 제작): make setup, 개발 의존성, Piper 음성, Remotion이 기본 설치 Chrome을 쓰도록 연결. 필요할 때 `install-openmontage`로 실행(첫 설치 수 분~15분) |
