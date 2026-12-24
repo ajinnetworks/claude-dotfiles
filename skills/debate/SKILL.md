@@ -3,10 +3,12 @@ name: debate
 description: >-
   Structured multi-model debate: Codex, Gemini and Claude argue a topic over 1-3 rounds
   (cross-critique or independent), then Claude scores the answers and writes a synthesis
-  with agreements, disputes and a recommendation. Use for "debate", "토론", "3자 토론",
-  "multi-model comparison", "pros and cons", "장단점", tradeoff or risk comparisons where a
-  second and third model's view is wanted. For a decision that only needs Claude-side
-  dissent, use `council` instead.
+  with agreements, disputes and a recommendation. The topic is sent to OpenAI and Google.
+  Use only when the user explicitly asks for a debate with other models: "Codex·Gemini와
+  토론", "3자 토론", "multi-model debate", or /debate. Do not use for a bare "debate" or
+  "토론" (that is agent-debate), nor for "pros and cons", "장단점", tradeoff or risk
+  comparisons on their own; answer those directly, or use `council` when Claude-side
+  dissent is enough.
 argument-hint: "<topic or question>"
 ---
 
