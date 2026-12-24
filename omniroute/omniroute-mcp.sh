@@ -1,8 +1,12 @@
 #!/bin/bash
 # Installed as /usr/local/bin/omniroute-mcp and registered as the "omniroute" MCP server (stdio).
 # Start OmniRoute on loopback, provision admin password + manage key once, run MCP stdio (logs to $LOG, not stdout).
+# With --provision: stop before the MCP server. setup/omniroute.sh does this, because the first start takes about
+# 30s, Claude's MCP connect timeout.
 D="${DATA_DIR:-$HOME/.omniroute}"; P="${OMNI_PORT:-20128}"; B="http://127.0.0.1:$P"; LOG="$D/mcp-wrapper.log"
-export DATA_DIR="$D" OMNIROUTE_SERVER_HOST=127.0.0.1 OMNIROUTE_EMERGENCY_FALLBACK=false; mkdir -p "$D"; umask 077
+export DATA_DIR="$D" OMNIROUTE_SERVER_HOST=127.0.0.1 OMNIROUTE_EMERGENCY_FALLBACK=false
+export ARENA_ELO_SYNC_ENABLED=false   # no leaderboard download from api.wulong.dev / Hugging Face at start
+mkdir -p "$D"; umask 077
 up() { curl -sf -m 3 "$B/api/monitoring/health" >/dev/null; }
 start() { omniroute serve --daemon --no-open --port "$P" >>"$LOG" 2>&1; for _ in $(seq 90); do up && return 0; sleep 1; done; return 1; }
 up || start || { echo "omniroute gateway failed to start; see $LOG" >&2; exit 1; }
@@ -23,6 +27,8 @@ SEED=/usr/local/share/omniroute/seed.json; H=$(sha1sum "$SEED" 2>/dev/null | cut
 if [ -n "$H" ] && [ "$(cat "$D/.seeded" 2>/dev/null)" != "$H" ]; then
   node /usr/local/share/omniroute/seed.mjs "$B" "$D/mcp-key.json" "$SEED" >>"$LOG" 2>&1 && echo "$H" > "$D/.seeded"
 fi
+[ -s "$D/mcp-key.json" ] || { echo "omniroute key not provisioned; see $LOG" >&2; exit 1; }
+[ "${1:-}" = --provision ] && exit 0
 OMNIROUTE_API_KEY="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).key' "$D/mcp-key.json")"
 export OMNIROUTE_BASE_URL="$B" OMNIROUTE_API_KEY
 exec omniroute --mcp

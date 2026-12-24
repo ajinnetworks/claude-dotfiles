@@ -19,7 +19,7 @@ need_mcp()  { local m; for m in "$@"; do "$CLAUDE_BIN" mcp get "$m" >/dev/null 2
 has_mcp=0
 check_part() {
   case "$part" in
-    omniroute)    has_mcp=1; need_cmd omniroute; need_mcp omniroute ;;
+    omniroute)    has_mcp=1; need_cmd omniroute; need_file "$HOME/.omniroute/mcp-key.json"; need_mcp omniroute ;;
     design-tools) has_mcp=1; need_cmd agent-browser design.md astryx figma-developer-mcp; need_mcp figma-context ;;
     remcp)        has_mcp=1; need_cmd r2mcp; need_mcp radare2 yaraflux
                   need_py /opt/mcp/YaraFlux/.venv/bin/python /opt/mcp/YaraFlux yaraflux_mcp_server.mcp_server ;;
