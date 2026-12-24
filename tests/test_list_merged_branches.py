@@ -10,6 +10,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "list-merged-branches.sh"
 REPO = "acme/dotfiles"
+OWNER = "acme"
 
 # The fake gh ignores --jq and prints the lines the real gh would print after it.
 FAKE_GH = r'''#!/usr/bin/env python3
@@ -20,60 +21,87 @@ if data.get("fail"):
     sys.stderr.write("gh: boom\n"); sys.exit(1)
 if path.startswith("repos/%s/branches" % data["repo"]):
     print("\n".join(data["branches"])); sys.exit(0)
-for key, out in data["answers"].items():
-    if path == key:
-        print(out); sys.exit(0)
+answers = data["answers"]
+if path in answers:
+    print(answers[path]); sys.exit(0)
 sys.stderr.write("fake gh: no answer for " + path + "\n"); sys.exit(1)
 '''
 
+DEFAULT_BRANCHES = [
+    "main m0", "feature/other f0", "claude/merged aaa", "claude/squashed bbb",
+    "claude/moved-on new", "claude/open-pr ddd", "claude/no-pr eee",
+    "claude/to-develop ggg", "claude/stale-merge jjj", "claude/via-develop kkk",
+    "claude/no-merge-sha mmm", "claude/$(id>pwned) hhh",
+]
 
-def answers():
-    def pr(branch):
-        return f"repos/{REPO}/pulls?state=all&head=acme:{branch}&per_page=100"
 
-    def cmp(branch):
-        return f"repos/{REPO}/compare/main...{branch}"
+def pr_path(branch):
+    return f"repos/{REPO}/pulls?state=all&head={OWNER}:{branch}&per_page=100"
 
+
+def cmp_path(base, ref):
+    return f"repos/{REPO}/compare/{base}...{ref}"
+
+
+def answers(base="main"):
     return {
-        pr("claude/merged"): "closed 1 2026-12-01T00:00:00Z aaa main",
-        cmp("claude/merged"): "0",
-        pr("claude/squashed"): "closed 2 2026-12-02T00:00:00Z bbb main",
-        cmp("claude/squashed"): "3",
-        pr("claude/moved-on"): "closed 3 2026-12-03T00:00:00Z old main",
-        cmp("claude/moved-on"): "1",
-        pr("claude/open-pr"): "open 4 - ddd main",
-        pr("claude/to-develop"): "closed 5 2026-12-04T00:00:00Z ggg develop",
-        cmp("claude/to-develop"): "4",
-        pr("claude/$(id>pwned)"): "",
-        cmp("claude/$(id>pwned)"): "0",
-        pr("claude/no-pr"): "",
-        cmp("claude/no-pr"): "2",
+        # Normal merge: no commits beyond the base.
+        pr_path("claude/merged"): "closed 1 2026-12-01T00:00:00Z aaa mc1",
+        cmp_path(base, "claude/merged"): "0",
+        # Squash merge into the base: PR head is the tip, merge commit is on the base.
+        pr_path("claude/squashed"): "closed 2 2026-12-02T00:00:00Z bbb mc2",
+        cmp_path(base, "claude/squashed"): "3",
+        cmp_path(base, "mc2"): "0",
+        # Commits added after the merged PR.
+        pr_path("claude/moved-on"): "closed 3 2026-12-03T00:00:00Z old mc3",
+        cmp_path(base, "claude/moved-on"): "1",
+        # Open PR.
+        pr_path("claude/open-pr"): "open 4 - ddd -",
+        # P1: squash-merged PR whose merge commit is only on develop, not on the base.
+        pr_path("claude/to-develop"): "closed 5 2026-12-04T00:00:00Z ggg mc5",
+        cmp_path(base, "claude/to-develop"): "4",
+        cmp_path(base, "mc5"): "2",
+        # Merged into the base, but the base no longer contains the merge commit (e.g. force-push).
+        pr_path("claude/stale-merge"): "closed 6 2026-12-04T00:00:00Z jjj mc6",
+        cmp_path(base, "claude/stale-merge"): "2",
+        cmp_path(base, "mc6"): "1",
+        # Merged into develop first, and develop has since reached the base.
+        pr_path("claude/via-develop"): "closed 7 2026-12-04T00:00:00Z kkk mc7",
+        cmp_path(base, "claude/via-develop"): "2",
+        cmp_path(base, "mc7"): "0",
+        # Merged PR without a merge commit SHA: cannot prove reachability, so keep.
+        pr_path("claude/no-merge-sha"): "closed 8 2026-12-04T00:00:00Z mmm -",
+        cmp_path(base, "claude/no-merge-sha"): "2",
+        # Branch name with shell metacharacters.
+        pr_path("claude/$(id>pwned)"): "",
+        cmp_path(base, "claude/$(id>pwned)"): "0",
+        # No PR.
+        pr_path("claude/no-pr"): "",
+        cmp_path(base, "claude/no-pr"): "2",
     }
 
 
 class ListMergedBranchesTest(unittest.TestCase):
-    def run_script(self, *args, fail=False):
+    def run_script(self, *args, fail=False, branches=None, extra_answers=None):
         with tempfile.TemporaryDirectory() as tmp:
             gh = pathlib.Path(tmp) / "gh"
             gh.write_text(FAKE_GH)
             gh.chmod(0o755)
             data = pathlib.Path(tmp) / "data.json"
+            all_answers = answers()
+            all_answers.update(extra_answers or {})
             data.write_text(json.dumps({
                 "repo": REPO,
                 "fail": fail,
-                "branches": [
-                    "main m0", "feature/other f0", "claude/merged aaa", "claude/squashed bbb",
-                    "claude/moved-on new", "claude/open-pr ddd", "claude/no-pr eee",
-                    "claude/to-develop ggg", "claude/$(id>pwned) hhh",
-                ],
-                "answers": answers(),
+                "branches": DEFAULT_BRANCHES if branches is None else branches,
+                "answers": all_answers,
             }))
             env = dict(os.environ, GH=str(gh), FAKE_GH_DATA=str(data))
             return subprocess.run(["bash", str(SCRIPT), "--repo", REPO, *args],
                                   capture_output=True, text=True, env=env, timeout=30)
 
-    def report(self):
-        result = self.run_script()
+    def report(self, *args, **kwargs):
+        result = self.run_script(*args, **kwargs)
         self.assertEqual(result.returncode, 0, result.stderr)
         return {line.split("\t")[1]: line.split("\t")[0] for line in result.stdout.splitlines()}
 
@@ -85,6 +113,9 @@ class ListMergedBranchesTest(unittest.TestCase):
 
     def test_it_should_delete_squash_merged_branch_whose_tip_is_the_pr_head(self):
         self.assertEqual(self.report()["claude/squashed"], "DELETE")
+
+    def test_it_should_delete_squash_merged_branch_whose_merge_commit_reached_base_via_another_branch(self):
+        self.assertEqual(self.report()["claude/via-develop"], "DELETE")
 
     def test_it_should_keep_branch_with_commits_after_its_merged_pr(self):
         self.assertEqual(self.report()["claude/moved-on"], "KEEP")
@@ -103,13 +134,38 @@ class ListMergedBranchesTest(unittest.TestCase):
     def test_it_should_keep_branch_whose_pr_merged_into_another_base(self):
         self.assertEqual(self.report()["claude/to-develop"], "KEEP")
 
+    def test_it_should_keep_branch_when_merge_commit_is_not_reachable_from_base(self):
+        self.assertEqual(self.report()["claude/stale-merge"], "KEEP")
+
+    def test_it_should_keep_merged_pr_when_merge_commit_is_unknown(self):
+        self.assertEqual(self.report()["claude/no-merge-sha"], "KEEP")
+
+    def test_reachability_is_checked_against_the_selected_base(self):
+        extra = {
+            pr_path("claude/to-release"): "closed 9 2026-12-05T00:00:00Z ttt rm1",
+            cmp_path("release", "claude/to-release"): "3",
+            cmp_path("release", "rm1"): "0",
+            # If reachability were checked against main instead, the PR would look unmerged.
+            cmp_path("main", "rm1"): "4",
+        }
+        report = self.report("--base", "release",
+                             branches=["main m0", "release r0", "claude/to-release ttt"],
+                             extra_answers=extra)
+        self.assertEqual(report, {"claude/to-release": "DELETE"})
+
+    def test_help_prints_only_the_comment_header(self):
+        result = self.run_script("--help")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Usage:", result.stdout)
+        self.assertNotIn("set -euo", result.stdout)
+
     def test_git_format_targets_inspected_repo_not_origin(self):
         result = self.run_script("--format", "git")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             result.stdout.strip(),
             "git push https://github.com/acme/dotfiles.git --delete "
-            "claude/merged claude/squashed claude/\\$\\(id\\>pwned\\)",
+            "claude/merged claude/squashed claude/via-develop claude/\\$\\(id\\>pwned\\)",
         )
 
     def run_generated(self, fmt):

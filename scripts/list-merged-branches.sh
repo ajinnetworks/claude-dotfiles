@@ -4,8 +4,9 @@
 #
 # A branch is DELETE when either
 #   - it has no commits that the base lacks (normal merge), or
-#   - a PR merged into the base has the branch tip as its head (squash or rebase merge).
-# It is KEEP when it has an open PR, or commits that no merged PR covers.
+#   - a PR has the branch tip as its head and the PR's merge commit is reachable from the base
+#     (squash or rebase merge; a PR merged into another branch that has not reached the base keeps it).
+# It is KEEP when it has an open PR, or commits that no merged PR on the base covers.
 #
 # Usage: scripts/list-merged-branches.sh [--repo OWNER/NAME] [--prefix claude/] [--base main] [--format report|git|gh]
 # Needs: gh (authenticated). Set GH to use another gh binary.
@@ -17,7 +18,7 @@ PREFIX="claude/"
 BASE="main"
 FORMAT="report"
 
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
 die() { echo "error: $*" >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
@@ -44,10 +45,10 @@ OWNER="${REPO%%/*}"
 
 # classify BRANCH TIP_SHA -> prints "DELETE|KEEP<TAB>branch<TAB>reason"
 classify() {
-  local branch="$1" tip="$2" ahead prs state num merged head base
+  local branch="$1" tip="$2" ahead prs state num merged head mc reached
   prs="$("$GH" api "repos/$REPO/pulls?state=all&head=$OWNER:$branch&per_page=100" \
-    --jq '.[] | "\(.state) \(.number) \(.merged_at // "-") \(.head.sha) \(.base.ref)"')" || die "could not list PRs for $branch"
-  while read -r state num merged head base; do
+    --jq '.[] | "\(.state) \(.number) \(.merged_at // "-") \(.head.sha) \(.merge_commit_sha // "-")"')" || die "could not list PRs for $branch"
+  while read -r state num merged head mc; do
     [ -n "${state:-}" ] || continue
     if [ "$state" = "open" ]; then printf 'KEEP\t%s\topen PR #%s\n' "$branch" "$num"; return; fi
   done <<<"$prs"
@@ -56,14 +57,24 @@ classify() {
   [[ "$ahead" =~ ^[0-9]+$ ]] || die "unexpected compare result for $branch: $ahead"
   if [ "$ahead" -eq 0 ]; then printf 'DELETE\t%s\tno commits beyond %s\n' "$branch" "$BASE"; return; fi
 
-  while read -r state num merged head base; do
+  while read -r state num merged head mc; do
     [ -n "${state:-}" ] || continue
-    # The PR must have merged into the selected base, not into some other branch.
-    if [ "$merged" != "-" ] && [ "$head" = "$tip" ] && [ "$base" = "$BASE" ]; then
-      printf 'DELETE\t%s\tsquash/rebase merged in PR #%s (%s commits not on %s by hash)\n' "$branch" "$num" "$ahead" "$BASE"; return
+    # Only a PR whose head is the branch tip covers every commit on the branch.
+    if [ "$merged" = "-" ] || [ "$head" != "$tip" ]; then continue; fi
+    # Without a merge commit there is no way to show the PR's changes reached the base; keep the branch.
+    if [ -z "$mc" ] || [ "$mc" = "-" ]; then continue; fi
+    # compare BASE...MC has 0 commits ahead only when MC is an ancestor of BASE.
+    # A PR merged into another branch (e.g. develop, not yet merged into BASE) has a merge
+    # commit that is ahead of BASE, so the branch is kept even though a matching PR exists.
+    reached="$("$GH" api "repos/$REPO/compare/$BASE...$mc" --jq '.ahead_by')" \
+      || die "could not compare merge commit $mc of PR #$num with $BASE"
+    [[ "$reached" =~ ^[0-9]+$ ]] || die "unexpected compare result for $mc: $reached"
+    if [ "$reached" -eq 0 ]; then
+      printf 'DELETE\t%s\tsquash/rebase merged in PR #%s, merge commit %.12s is on %s (%s commits not on %s by hash)\n' \
+        "$branch" "$num" "$mc" "$BASE" "$ahead" "$BASE"; return
     fi
   done <<<"$prs"
-  printf 'KEEP\t%s\t%s commits not on %s, no PR merged into %s at this tip\n' "$branch" "$ahead" "$BASE" "$BASE"
+  printf 'KEEP\t%s\t%s commits not on %s, no merged PR at this tip reached %s\n' "$branch" "$ahead" "$BASE" "$BASE"
 }
 
 # Read the list first so a failed gh call stops the script instead of reporting zero branches.
