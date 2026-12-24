@@ -24,9 +24,13 @@ log "start $(date -u -d "@$now_epoch" +%FT%TZ) boot=$boot_iso since_boot=$since_
 mkdir -p "$HOME/.claude"
 if cp "$DOTFILES_DIR/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"; then log "CLAUDE.md installed"; else log "CLAUDE.md copy failed"; fi
 
-# 2) Parts run at every session start
-for part in plugins design-skills extra-skills own-skills; do
-  if bash "$DOTFILES_DIR/setup/$part.sh"; then log "$part ok"; else log "$part exited non-zero"; fi
+# 2) Parts run at every session start. skill-packs stays after own-skills: own-skills leaves existing folders it did
+# not create alone, so a pack skill of the same name installed first would block ours.
+START_PARTS="plugins design-skills extra-skills own-skills skill-packs chrome-devtools"   # space-separated, in run order
+for part in $START_PARTS; do
+  part_start="$(date -u +%s)"
+  if bash "$DOTFILES_DIR/setup/$part.sh"; then result="ok"; else result="exited non-zero"; fi
+  log "$part $result took=$(( $(date -u +%s) - part_start ))s"
 done
 
 # 3) On-demand parts: not run at start (slow, and OmniRoute's first MCP start outlasts the 30s connect timeout).
