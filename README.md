@@ -12,7 +12,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `setup/deny-legalize-mcp.py` | `~/.claude/settings.json` | legalize-kr 번들 MCP 서버를 `deniedMcpServers`에 등록 |
 | `setup/omniroute.sh` | — | OmniRoute 게이트웨이 설치 + `omniroute` MCP 등록. 필요할 때 `install-omniroute`로 실행(세션 시작 때는 실행 안 함) |
 | `omniroute/seed.json`, `seed.mjs` | `/usr/local/share/omniroute/` | 프로바이더·콤보 시드 |
-| `omniroute/omniroute-mcp.sh` | `/usr/local/bin/omniroute-mcp` | MCP stdio 래퍼. 순위표 동기화(`api.wulong.dev`, Hugging Face)는 끔. `--provision`은 첫 준비만 하고 종료(`setup/omniroute.sh`가 호출) |
+| `omniroute/omniroute-mcp.sh` | `/usr/local/bin/omniroute-mcp` | MCP stdio 래퍼. 순위표 동기화(`api.wulong.dev`, Hugging Face)는 끔. `--provision`은 첫 준비만 하고 종료(`setup/omniroute.sh`가 호출). 그 뒤에는 게이트웨이를 백그라운드로 띄우고 MCP가 먼저 응답한다 |
 | `setup/extra-skills.sh` | `~/.claude/skills/` | 서드파티 프롬프트 전용 스킬. claude-illegal-codes 5종(china-maxing, aura-farming, 67, crash-out, larp), agent-debate(다중 에이전트 토론, SKILL.md·LICENSE만), 커밋 고정 |
 | `setup/own-skills.sh` | `~/.claude/skills/`, `~/.agents/skills/` | 이 저장소의 `skills/*/` 를 복사(SKILL.md 있는 폴더만). `yt-*`는 Codex용 경로에도 복사. music-shorts-factory용 한글 폰트(fonts-nanum)가 없으면 apt로 설치(약 3초) |
 | `skills/music-shorts-factory/` | `~/.claude/skills/music-shorts-factory/` | 자체 보유 곡으로 60초 음악감상 쇼츠 제작 스킬. youtube-shorts-factory를 음악용으로 고친 버전. `scripts/assemble.sh`(ffmpeg 조립)는 세션 시작 때 실행되지 않는다 |

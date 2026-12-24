@@ -10,20 +10,20 @@ UNUSED_PORT = "1"
 
 
 class OmnirouteMcpTest(unittest.TestCase):
-    def run_wrapper(self, *args: str, key: str = '{"key":"k"}') -> subprocess.CompletedProcess:
-        with tempfile.TemporaryDirectory() as tmp:
+    def run_wrapper(self, *args: str, key: str = '{"key":"k"}', gateway_up: bool = True) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home = pathlib.Path(tmp)
             (home / "bin").mkdir()
             (home / "data").mkdir()
             (home / "data" / "admin-password").write_text("x", encoding="utf-8")
             if key:
                 (home / "data" / "mcp-key.json").write_text(key, encoding="utf-8")
-            # The gateway health check succeeds; every other request fails
+            health_rc = 0 if gateway_up else 7  # every other request fails
             fakes = {
                 "omniroute": 'echo "$1 sync=$ARENA_ELO_SYNC_ENABLED"',
                 "omniroute-reset-password": "exit 0",
                 "sleep": "exit 0",
-                "curl": 'case "$*" in */api/monitoring/health) exit 0;; *) exit 22;; esac',
+                "curl": f'case "$*" in */api/monitoring/health) exit {health_rc};; *) exit 22;; esac',
             }
             for name, body in fakes.items():
                 (home / "bin" / name).write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
@@ -35,6 +35,14 @@ class OmnirouteMcpTest(unittest.TestCase):
         result = self.run_wrapper()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "--mcp sync=false")
+
+    def test_starts_mcp_without_waiting_for_the_gateway(self):
+        result = self.run_wrapper(gateway_up=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "--mcp sync=false")
+
+    def test_provision_fails_when_the_gateway_does_not_start(self):
+        self.assertNotEqual(self.run_wrapper("--provision", gateway_up=False).returncode, 0)
 
     def test_provision_does_not_start_mcp(self):
         result = self.run_wrapper("--provision")
