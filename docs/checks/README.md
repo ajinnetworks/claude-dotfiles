@@ -19,3 +19,4 @@
 ## 시험 계획 (아직 실행 전)
 
 - [agent-debate-trigger-check-plan.md](agent-debate-trigger-check-plan.md): `agent-debate`와 `debate`(다중 모델 토론)가 직접 요청할 때만 실행되는지 시험할 문장 28개(agent-debate 16, debate 12). 대상 [PR #28](https://github.com/ajinnetworks/claude-dotfiles/pull/28), [PR #36](https://github.com/ajinnetworks/claude-dotfiles/pull/36), [PR #38](https://github.com/ajinnetworks/claude-dotfiles/pull/38). 실행하면 결과 보고를 위 표에 추가한다.
+- [agent-debate-trigger-check-runbook.md](agent-debate-trigger-check-runbook.md): 위 계획을 실제로 돌리기 위한 체크리스트. 사전 설치 확인 명령, 세션 27개 실행 순서(외부 전송·고비용 문장은 뒤로), 붙여 넣을 문장, 결과 기록표.
