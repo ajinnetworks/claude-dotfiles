@@ -12,7 +12,7 @@ SKILL = "$HOME/.claude/skills/youtube-shorts-factory"
 
 
 class OndemandRunnerTest(unittest.TestCase):
-    def run_part(self, part: str, script: str, python_ok: bool = True, old_log: str = "") -> subprocess.CompletedProcess:
+    def run_part(self, part: str, script: str, python_ok: bool = True, old_log: str = "", data_dir: str = "") -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             home = pathlib.Path(tmp)
             (home / "setup").mkdir()
@@ -23,6 +23,8 @@ class OndemandRunnerTest(unittest.TestCase):
             (fake_bin / "python3").write_text(f"#!/bin/sh\nexit {0 if python_ok else 1}\n", encoding="utf-8")
             (fake_bin / "python3").chmod(0o755)
             env = {"HOME": tmp, "PATH": os.environ["PATH"], "LOG": f"{tmp}/log", "DOTFILES_DIR": tmp, "CLAUDE_BIN": "/bin/false"}
+            if data_dir:
+                env["DATA_DIR"] = f"{tmp}/{data_dir}"
             return subprocess.run(["bash", str(RUNNER), part], env=env, capture_output=True, text=True, timeout=30)
 
     def test_fails_when_every_step_failed_but_the_script_exits_0(self):
@@ -52,6 +54,11 @@ class OndemandRunnerTest(unittest.TestCase):
         result = self.run_part("omniroute", "exit 0")
         self.assertEqual(result.returncode, 1)
         self.assertIn("MCP server omniroute", result.stderr)
+
+    def test_looks_for_the_omniroute_key_in_data_dir(self):
+        script = 'mkdir -p "$DATA_DIR"; echo x >"$DATA_DIR/mcp-key.json"'
+        self.assertNotIn("mcp-key.json", self.run_part("omniroute", script, data_dir="custom").stderr)
+        self.assertIn("mcp-key.json", self.run_part("omniroute", "exit 0", data_dir="custom").stderr)
 
     def test_failed_yaraflux_install_leaves_no_venv_behind(self):
         """The venv is created before its packages; a leftover one would make a re-run skip the install."""

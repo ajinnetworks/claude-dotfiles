@@ -39,7 +39,7 @@
 | 필요한 도구 | 확인 명령 | 설치 명령 | 소요·비고 |
 |---|---|---|---|
 | `agent-browser`, `design.md` CLI, Astryx CLI, `figma-context` MCP | `command -v agent-browser && command -v design.md && command -v astryx` | `install-design-tools` | 약 20초. 위 표의 해당 행보다 먼저 실행 |
-| OmniRoute 게이트웨이·`omniroute` MCP | `command -v omniroute` | `install-omniroute` | 약 70초 |
+| OmniRoute 게이트웨이·`omniroute` MCP | `command -v omniroute` | `install-omniroute` | 약 2~3분(첫 서버 준비 포함) |
 | radare2·YaraFlux MCP (바이너리·악성코드 분석) | `command -v r2mcp` | `install-remcp` | 첫 설치는 빌드 포함, 수 분 |
 | OpenMontage (영상 제작) | `test -d /home/user/openmontage/.venv` | `install-openmontage` | 첫 설치 수 분~15분. 백그라운드로 실행 |
 | youtube-shorts-factory 스킬 (유튜브 쇼츠 제작) | `test -f /root/.claude/skills/youtube-shorts-factory/SKILL.md` | `install-ytshorts` | git clone + `youtube-transcript-api` pip 설치. 설치 직후 같은 세션에서 스킬이 로드된다(2026-12-24 확인), 안 보이면 새 세션 |
