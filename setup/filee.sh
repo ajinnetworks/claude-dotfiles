@@ -7,8 +7,8 @@ log() { echo "[filee] $*" >>"$LOG"; }
 die() { log "$*"; echo "filee: $* (log: $LOG)" >&2; exit 1; }
 
 # To update: take both values from the release's Filee-<version>-linux-x64-SHA256SUMS.txt
-FILEE_VERSION="2.7.0"
-FILEE_SHA256="1f0c014056cef1d7b5adef68702d5f0446db94dbc8d421fbd280df9fb1fe0e6f"
+FILEE_VERSION="2.8.0"
+FILEE_SHA256="9dd25a7445410beafb3291fba0f78d6dbe6a2928bb8ad8e5896aef557c83861c"
 
 BIN="$HOME/.local/bin/filee"
 APP="${XDG_DATA_HOME:-$HOME/.local/share}/filee/application"

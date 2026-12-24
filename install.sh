@@ -37,9 +37,9 @@ rm -rf "$ONDEMAND_DIR" && mkdir -p "$ONDEMAND_DIR" && cp -r "$DOTFILES_DIR/setup
 for part in $ONDEMAND_PARTS; do
   cat >"/usr/local/bin/install-$part" <<EOF
 #!/bin/bash
-# On-demand install of the "$part" part of claude-dotfiles. Start a new session afterwards to load any MCP server it adds.
+# On-demand install of the "$part" part of claude-dotfiles. Exits non-zero when the part is not usable afterwards.
 export DOTFILES_DIR=$ONDEMAND_DIR CLAUDE_BIN=$CLAUDE_BIN LOG=/tmp/$part-install.log
-bash "\$DOTFILES_DIR/setup/$part.sh" && echo "$part installed; log: /tmp/$part-install.log. Start a new session to use its MCP server."
+exec bash "\$DOTFILES_DIR/setup/ondemand.sh" "$part"
 EOF
   chmod 755 "/usr/local/bin/install-$part" && log "install-$part ready (on demand)"
 done

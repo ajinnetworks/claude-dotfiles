@@ -32,7 +32,7 @@ if [ ! -x "$Y/.venv/bin/python" ]; then
       sed -i '0,/^\[tool.black\]/s//[tool.setuptools.packages.find]\nwhere = ["src"]\n\n[tool.black]/' pyproject.toml
       uv venv -q -p 3.13 .venv && uv export --frozen --no-dev --no-hashes --no-emit-project -q >.req.txt \
         && uv pip install -q -p .venv/bin/python -r .req.txt && uv pip install -q -p .venv/bin/python --no-deps .
-    ) >>"$LOG" 2>&1 || log "YaraFlux install failed"
+    ) >>"$LOG" 2>&1 || { log "YaraFlux install failed"; rm -rf "$Y/.venv"; }  # so that a re-run tries again
   else
     log "YaraFlux clone or checkout failed"
   fi
