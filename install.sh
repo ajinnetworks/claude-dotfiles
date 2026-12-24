@@ -29,6 +29,9 @@ for part in plugins design-skills extra-skills own-skills; do
   if bash "$DOTFILES_DIR/setup/$part.sh"; then log "$part ok"; else log "$part exited non-zero"; fi
 done
 
+# Unused claude.ai connectors: after the parts, which also write settings.json
+if python3 "$DOTFILES_DIR/setup/deny-connectors.py" >>"$LOG" 2>&1; then log "deny-connectors ok"; else log "deny-connectors failed"; fi
+
 # 3) On-demand parts: not run at start (slow, and OmniRoute's first MCP start outlasts the 30s connect timeout).
 # Keep a copy of this checkout (the setup script deletes it) and write one command per part: install-<part>
 ONDEMAND_DIR=/usr/local/share/claude-dotfiles

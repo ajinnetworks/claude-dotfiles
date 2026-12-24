@@ -34,7 +34,7 @@ jobs:
       - name: Files install.sh depends on exist and are executable
         run: |
           set -euo pipefail
-          for f in claude/CLAUDE.md skills/music-shorts-factory/SKILL.md setup/deny-legalize-mcp.py setup/codex-default-model.py omniroute/seed.json omniroute/seed.mjs; do
+          for f in claude/CLAUDE.md skills/music-shorts-factory/SKILL.md setup/deny-legalize-mcp.py setup/deny-connectors.py setup/codex-default-model.py omniroute/seed.json omniroute/seed.mjs; do
             test -s "$f" || { echo "missing: $f"; exit 1; }
           done
           for f in install.sh setup/plugins.sh setup/omniroute.sh setup/design-skills.sh setup/design-tools.sh setup/extra-skills.sh setup/own-skills.sh setup/openmontage.sh setup/remcp.sh setup/ytshorts.sh setup/filee.sh setup/ondemand.sh skills/music-shorts-factory/scripts/assemble.sh omniroute/omniroute-mcp.sh scripts/list-merged-branches.sh skills/debate/scripts/ask.sh; do

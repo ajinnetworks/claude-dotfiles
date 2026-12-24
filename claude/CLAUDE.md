@@ -7,7 +7,7 @@
 ## 기본 규칙
 - 사용자가 스킬·도구를 직접 지정하면 그것을 쓴다.
 - 작업 하나에 주 스킬 1개, 보조 스킬은 최대 1개.
-- Adobe·Canva·Gamma·MiriCanvas·Wix는 사용자가 이름을 말할 때만 쓴다.
+- Adobe·Canva·Gamma·MiriCanvas·Wix는 사용자가 이름을 말할 때만 쓴다. 단, Wix 커넥터는 차단되어 있다(`claude-dotfiles`의 `setup/deny-connectors.py`). 필요하면 목록에서 빼야 한다고 알린다.
 - `agent-debate`는 사용자가 "debate", "stochastic consensus", "에이전트 토론"처럼 직접 요청할 때만 쓴다. "stress test", "다른 방법은?", "레드팀으로 검토" 같은 말만으로는 쓰지 않는다(하위 에이전트 9~13개를 띄워 비용이 크다). 쓰기 전에 패턴과 띄울 에이전트 수를 한 줄로 알린다.
 - `debate`(Codex·Gemini·Claude 다중 모델 토론)는 사용자가 다른 모델과의 토론을 직접 요청할 때만 쓴다: "Codex·Gemini와 토론", "3자 토론", "multi-model debate", `/debate`. "debate"·"토론"만 있으면 위 `agent-debate` 규칙을 따르고, "장단점"·"pros and cons"·트레이드오프 비교만으로는 둘 다 쓰지 않는다. 토론 주제가 OpenAI·Google로 나가므로, 쓰기 전에 참가 모델·라운드 수·외부 전송 사실을 한 줄로 알린다. 기밀·개인정보가 섞여 있으면 먼저 묻는다.
 
