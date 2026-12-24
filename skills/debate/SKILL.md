@@ -117,9 +117,14 @@ Point out weaknesses in the claims above, then strengthen or revise your positio
 Add new arguments; do not repeat yourself.
 ```
 
-**Independent:** do not share other answers:
+**Independent:** do not share other participants' answers, but include this participant's own
+previous answer. `ask.sh` keeps no history between calls (Gemini gets one message, Codex runs
+`--ephemeral`), so without it the model cannot see what it is asked to deepen:
 
 ```
+## Your previous answer
+<this participant's own answer from the previous round, verbatim>
+
 ## This round
 Deepen your previous analysis: missed angles, edge cases, real operating experience.
 ```
