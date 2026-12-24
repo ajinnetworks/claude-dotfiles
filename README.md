@@ -10,6 +10,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `setup/plugins.sh` | — | 플러그인: anthropics/skills 3종, legalize-kr(+MCP 차단), Codex 플러그인·CLI, 21st, egm(설계 문서 작성·리뷰), humanizer-kr |
 | `setup/codex-default-model.py` | `~/.codex/config.toml` | 기본 모델을 TOML 루트에 설정(없을 때만, 기존 표 보존) |
 | `setup/deny-legalize-mcp.py` | `~/.claude/settings.json` | legalize-kr 번들 MCP 서버를 `deniedMcpServers`에 등록 |
+| `setup/deny-connectors.py` | `~/.claude/settings.json` | 쓰지 않는 claude.ai 커넥터 18개를 이름으로 `deniedMcpServers`에 등록해 시작 토큰을 줄인다. 계정 설정은 그대로. 다시 쓰려면 목록에서 해당 줄을 지운다. 다른 세션이 띄운 세션은 커넥터를 식별번호로 표시하므로 적용되지 않는다 |
 | `setup/omniroute.sh` | — | OmniRoute 게이트웨이 설치 + `omniroute` MCP 등록. 필요할 때 `install-omniroute`로 실행(세션 시작 때는 실행 안 함) |
 | `omniroute/seed.json`, `seed.mjs` | `/usr/local/share/omniroute/` | 프로바이더·콤보 시드 |
 | `omniroute/omniroute-mcp.sh` | `/usr/local/bin/omniroute-mcp` | MCP stdio 래퍼. 순위표 동기화(`api.wulong.dev`, Hugging Face)는 끔. `--provision`은 첫 준비만 하고 종료(`setup/omniroute.sh`가 호출). 그 뒤에는 게이트웨이를 백그라운드로 띄우고 MCP가 먼저 응답한다 |
