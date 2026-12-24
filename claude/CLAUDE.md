@@ -9,6 +9,7 @@
 - 작업 하나에 주 스킬 1개, 보조 스킬은 최대 1개.
 - Adobe·Canva·Gamma·MiriCanvas·Wix는 사용자가 이름을 말할 때만 쓴다.
 - `agent-debate`는 사용자가 "debate", "stochastic consensus", "에이전트 토론"처럼 직접 요청할 때만 쓴다. "stress test", "다른 방법은?", "레드팀으로 검토" 같은 말만으로는 쓰지 않는다(하위 에이전트 9~13개를 띄워 비용이 크다). 쓰기 전에 패턴과 띄울 에이전트 수를 한 줄로 알린다.
+- `debate`(Codex·Gemini·Claude 다중 모델 토론)는 사용자가 다른 모델과의 토론을 직접 요청할 때만 쓴다: "Codex·Gemini와 토론", "3자 토론", "multi-model debate", `/debate`. "debate"·"토론"만 있으면 위 `agent-debate` 규칙을 따르고, "장단점"·"pros and cons"·트레이드오프 비교만으로는 둘 다 쓰지 않는다. 토론 주제가 OpenAI·Google로 나가므로, 쓰기 전에 참가 모델·라운드 수·외부 전송 사실을 한 줄로 알린다. 기밀·개인정보가 섞여 있으면 먼저 묻는다.
 
 ## 작업별 우선순위 (1순위 = 기본값)
 
@@ -30,6 +31,7 @@
 | Figma → 코드 | `figma-context` MCP | `figma:figma-design-to-code` | Figma 토큰 미등록으로 현재 동작 안 함. 공식 `mcp.figma.com`도 차단됨 |
 | 의사결정·트레이드오프 (후보 2~5개 중 선택, go/no-go) | `council` | `agent-debate` 패턴 B (반박을 여러 라운드 주고받아야 할 때, 직접 요청 시에만) | council은 하위 에이전트 3개라 비용이 가장 적다. 패턴 B는 Sonnet 4개 × 3라운드 + Opus 1. 30초 안에 답이 나오는 질문은 스킬 없이 바로 답 |
 | 해법 후보 탐색 (선택지를 넓힐 때, 프롬프트 프레이밍 비교) | `agent-debate` 패턴 A (직접 요청 시에만) | — | Sonnet 5~10 + Opus 1, 토큰 소모 큼. 득표 수는 판단 근거일 뿐 결정이 아님. 직접 요청이 없으면 하위 에이전트 없이 선택지를 바로 정리 |
+| 다중 모델 교차 검토 (Claude 밖의 모델 관점이 필요할 때) | `debate` (직접 요청 시에만) | `council` (외부 전송 없이 Claude끼리 반대 의견만 필요할 때) | Codex·Gemini 호출은 `skills/debate/scripts/ask.sh`로만. 라운드당 외부 호출 2회, 1~3라운드. Codex 미설치·Gemini 429/503이면 참가자 수가 줄어든다. 결과는 조언이며 코드·파일을 바꾸는 근거로 쓰지 않음 |
 
 ## 필요할 때 설치하는 도구 (`install-*`)
 세션 시작 때 설치하지 않는 도구는 `/usr/local/bin/install-<이름>` 명령으로 둔다. 작업에 아래 도구가 필요한데 확인 명령이 실패하면, 사용자에게 묻지 말고 해당 명령을 먼저 실행한다.
