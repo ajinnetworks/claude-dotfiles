@@ -81,7 +81,9 @@ exit 0
 - 구성: 항목마다 함수(`s_<이름>`)로 나뉘고, 맨 아래 실행 순서 줄의 항목(dotfiles, taste, ecc, 21st, motionsites, humanizer)만 시작 시 실행된다. 항목별 시작·종료 시각은 `/tmp/setup-timing.log`.
 - 필요할 때만 쓰는 항목: setup script에는 없다. OpenMontage, RE MCP(radare2·YaraFlux), youtube-shorts-factory는 이 저장소의 `setup/<이름>.sh`로 옮겼고, `install.sh`가 `install-openmontage`, `install-remcp`, `install-ytshorts` 명령을 만든다(아래 `ONDEMAND_PARTS`). 그래서 dotfiles 받아 오기가 3회 모두 실패하면 이 명령들도 없다. humanizer-kr 플러그인은 버전을 고정하지 않고 기본 브랜치 최신판을 따른다(설치돼 있으면 marketplace·플러그인 update).
 - setup script 자체는 이 저장소 밖(클라우드 환경 설정)에 있어 PR·CI를 거치지 않는다. 위 전문은 참고용 사본이며, 바꿀 때는 양쪽을 함께 고친다.
-- 수정: 브랜치 → PR → `lint` 통과 → main 머지 → 다음 새 세션부터 반영. main 직접 push는 막혀 있다.
+- 수정: 브랜치 → PR → `lint` 통과 + 리뷰 스레드 모두 해결 → main 머지 → 브랜치 정리 → 다음 새 세션부터 반영. main 직접 push는 막혀 있다.
+  - 머지 조건(main 규칙 `protect-main`): 필수 검사 `lint` 통과, 해결되지 않은 리뷰 스레드 0개. Codex 리뷰 지적도 스레드라서, 고친 뒤 해결 처리해야 머지된다.
+  - 브랜치 정리: 머지 후 `scripts/list-merged-branches.sh`로 지워도 되는 브랜치를 확인하고, `--format git`이 출력한 명령을 직접 실행한다. 스크립트는 아무것도 지우지 않는다. 클라우드 세션은 브랜치 삭제가 막혀 있으므로(HTTP 403) 로컬 PC에서 실행한다.
 - 반영 확인: 셋업 변경을 머지한 뒤 새로 만든 세션에서 읽기 전용 점검을 한 번 돌리고, 결과의 가린 사본을 `docs/checks/`에 남긴다. 절차와 목록은 [`docs/checks/README.md`](docs/checks/README.md).
 - 실행 주체 판별: 로그의 `start` 줄에 `boot=`(컨테이너 부팅 시각)과 `since_boot=`(부팅 후 경과 초)가 남는다. setup script 실행이면 보통 부팅 직후(수 분 이내), 세션 중 수동 재실행이면 그보다 크다. 끝 줄의 `took=`는 소요 시간. 판별을 위해 로그를 지우지 말 것(append 전용).
 - 필요할 때만 설치하는 부분: `install.sh`의 `ONDEMAND_PARTS`. 세션 시작 때 실행하지 않고, 저장소 사본을 `/usr/local/share/claude-dotfiles`에 남긴 뒤 `/usr/local/bin/install-<part>` 명령을 만든다. OmniRoute를 여기로 옮긴 이유: npm 설치에 깨끗한 컨테이너 기준 약 70초가 들고, 첫 MCP 기동(비밀번호 설정·키 발급·재시작 2회)이 Claude의 MCP 연결 제한 30초를 넘겨 매 세션 연결에 실패했다. design-tools(agent-browser·DESIGN.md·Astryx CLI, Figma Context MCP)는 npm 설치가 약 20초로 design-tools 시간의 대부분이라 옮겼고, 기본 라우팅에 쓰는 ui-ux-pro-max 스킬은 `setup/design-skills.sh`로 분리해 시작 때 그대로 설치한다. 그래서 Astryx 최신판도 세션마다가 아니라 `install-design-tools`를 실행할 때 받는다. 실행 후 새 세션을 시작해야 `omniroute` MCP가 로드된다. `claude/CLAUDE.md`의 "필요할 때 설치하는 도구" 표가 Claude에게 언제 어떤 `install-*`를 실행할지 알려 준다.
