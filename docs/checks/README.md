@@ -10,6 +10,7 @@
 
 | 날짜 | 대상 | 결과 | 관련 변경 | 기록 |
 |---|---|---|---|---|
+| 2026-12-24 | 설치 항목 통합 + 짧은 setup script (`START_PARTS`) | PASS (7/7) | [PR #42](https://github.com/ajinnetworks/claude-dotfiles/pull/42) | [consolidated-setup-check-report-2026-12-24.md](consolidated-setup-check-report-2026-12-24.md) |
 | 2026-12-16 | CLAUDE.md 디자인 도구 안내 (`install-design-tools`, `command -v astryx`) | PASS (3/3) | [PR #14](https://github.com/ajinnetworks/claude-dotfiles/pull/14), [PR #22](https://github.com/ajinnetworks/claude-dotfiles/pull/22) | [design-tools-guidance-check-report-2026-12-16.md](design-tools-guidance-check-report-2026-12-16.md) |
 | 2026-12-12 | music-shorts-factory 스킬 + 나눔 폰트 (`setup/own-skills.sh`) | PASS (6/6) | [PR #17](https://github.com/ajinnetworks/claude-dotfiles/pull/17) | [music-shorts-check-report-2026-12-12.md](music-shorts-check-report-2026-12-12.md) |
 | 2026-12-10 | Astryx CLI (`@astryxdesign/cli@latest`) | PASS (5/5) | [PR #7](https://github.com/ajinnetworks/claude-dotfiles/pull/7) | [astryx-check-report-2026-12-10.md](astryx-check-report-2026-12-10.md) |
