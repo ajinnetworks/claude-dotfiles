@@ -49,5 +49,10 @@ if [ "$rc" -ne 0 ] || [ "${#missing[@]}" -gt 0 ]; then
 fi
 echo "$part installed; log: $LOG."
 if [ -n "$failed_steps" ]; then echo "Warning, some steps failed:" >&2; echo "$failed_steps" >&2; fi
-[ "$has_mcp" -eq 1 ] && echo "Start a new session to use its MCP server."
+# Claude loads MCP servers when it starts. A paused cloud session restarts it on the same disk; a new session gets a new
+# container without this install.
+if [ "$has_mcp" -eq 1 ]; then
+  echo "Its MCP server loads when this session resumes after a pause, not right away."
+  echo "Do not start a new session for it: a new container does not have this install."
+fi
 exit 0
