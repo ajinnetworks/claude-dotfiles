@@ -12,7 +12,7 @@ SKILL = "$HOME/.claude/skills/youtube-shorts-factory"
 
 
 class OndemandRunnerTest(unittest.TestCase):
-    def run_part(self, part: str, script: str, python_ok: bool = True, old_log: str = "", data_dir: str = "") -> subprocess.CompletedProcess:
+    def run_part(self, part: str, script: str, python_ok: bool = True, old_log: str = "", data_dir: str = "", claude_bin: str = "/bin/false") -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             home = pathlib.Path(tmp)
             (home / "setup").mkdir()
@@ -22,7 +22,7 @@ class OndemandRunnerTest(unittest.TestCase):
             fake_bin.mkdir(parents=True)
             (fake_bin / "python3").write_text(f"#!/bin/sh\nexit {0 if python_ok else 1}\n", encoding="utf-8")
             (fake_bin / "python3").chmod(0o755)
-            env = {"HOME": tmp, "PATH": os.environ["PATH"], "LOG": f"{tmp}/log", "DOTFILES_DIR": tmp, "CLAUDE_BIN": "/bin/false"}
+            env = {"HOME": tmp, "PATH": os.environ["PATH"], "LOG": f"{tmp}/log", "DOTFILES_DIR": tmp, "CLAUDE_BIN": claude_bin}
             if data_dir:
                 env["DATA_DIR"] = f"{tmp}/{data_dir}"
             return subprocess.run(["bash", str(RUNNER), part], env=env, capture_output=True, text=True, timeout=30)
@@ -54,6 +54,13 @@ class OndemandRunnerTest(unittest.TestCase):
         result = self.run_part("omniroute", "exit 0")
         self.assertEqual(result.returncode, 1)
         self.assertIn("MCP server omniroute", result.stderr)
+
+    def test_mcp_part_points_to_this_session_not_a_new_one(self):
+        script = 'cp /bin/true "$HOME/.local/bin/omniroute"; mkdir -p "$HOME/.omniroute"; echo x >"$HOME/.omniroute/mcp-key.json"'
+        result = self.run_part("omniroute", script, claude_bin="/bin/true")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("when this session resumes", result.stdout)
+        self.assertNotIn("Start a new session", result.stdout)
 
     def test_looks_for_the_omniroute_key_in_data_dir(self):
         script = 'mkdir -p "$DATA_DIR"; echo x >"$DATA_DIR/mcp-key.json"'
