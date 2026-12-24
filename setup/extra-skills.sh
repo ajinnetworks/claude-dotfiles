@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prompt-only third-party skills (SKILL.md files, no scripts). Run by install.sh with LOG exported.
+# Third-party skills that are SKILL.md prompts, with at most reviewed helper files. Run by install.sh with LOG exported.
 # Pinned to a reviewed commit; every step is non-blocking.
 : "${LOG:?}"
 log() { echo "[extra-skills] $*" >>"$LOG"; }
@@ -40,6 +40,28 @@ if (cd "$src" && git init -q && git fetch -q --depth 1 "$ADEBATE_REPO" "$ADEBATE
     && log "$ADEBATE_NAME installed"
 else
   log "$ADEBATE_NAME fetch failed"
+fi
+rm -rf "$src"
+
+# addyosmani/agent-skills (MIT). Reviewed: 4 of its skills that do not overlap with installed ones.
+# Only executable file: constraint-driven-development/scripts/quality-gate.mjs (reads a JSON report, no network or writes).
+# Left out: doubt-driven-development (spawns subagents, offers external models), plugin commands and agents (name clashes).
+ASKILLS_REPO="https://github.com/addyosmani/agent-skills.git"
+ASKILLS_COMMIT="702dac3bb2282d8c88c003acb15070e21331cd08"
+ASKILLS_SKILLS="constraint-driven-development source-driven-development observability-and-instrumentation deprecation-and-migration"
+
+src="$(mktemp -d)"
+if (cd "$src" && git init -q && git fetch -q --depth 1 "$ASKILLS_REPO" "$ASKILLS_COMMIT" && git checkout -q FETCH_HEAD) >>"$LOG" 2>&1; then
+  for s in $ASKILLS_SKILLS; do
+    if [ -f "$src/skills/$s/SKILL.md" ]; then
+      rm -rf "${SKILLS_DIR:?}/$s" && cp -rL "$src/skills/$s" "$SKILLS_DIR/" \
+        && cp "$src/LICENSE" "$SKILLS_DIR/$s/" && log "agent-skills: $s installed"
+    else
+      log "agent-skills: $s missing at pinned commit"
+    fi
+  done
+else
+  log "agent-skills fetch failed"
 fi
 rm -rf "$src"
 
