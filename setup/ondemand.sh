@@ -10,6 +10,9 @@ export PATH="/opt/node22/bin:$HOME/.local/bin:$PATH"
 missing=()
 need_cmd()  { local c; for c in "$@"; do command -v "$c" >/dev/null || missing+=("command $c"); done; }
 need_file() { local f; for f in "$@"; do [ -s "$f" ] || missing+=("file $f"); done; }
+# need_py <python> <folder to run in> <module>...: an interpreter alone proves nothing, venvs exist before their packages
+need_py()   { local py="$1" dir="$2" m; shift 2
+              for m in "$@"; do (cd "$dir" && "$py" -c "import $m") >/dev/null 2>&1 || missing+=("Python module $m ($py)"); done; }
 need_mcp()  { local m; for m in "$@"; do "$CLAUDE_BIN" mcp get "$m" >/dev/null 2>&1 || missing+=("MCP server $m"); done; }
 
 # What each part must leave behind. A part without an entry here is refused, so a new part needs one.
@@ -18,10 +21,12 @@ check_part() {
   case "$part" in
     omniroute)    has_mcp=1; need_cmd omniroute; need_mcp omniroute ;;
     design-tools) has_mcp=1; need_cmd agent-browser design.md astryx figma-developer-mcp; need_mcp figma-context ;;
-    remcp)        has_mcp=1; need_cmd r2mcp; need_file /opt/mcp/YaraFlux/.venv/bin/python; need_mcp radare2 yaraflux ;;
-    openmontage)  need_file /home/user/openmontage/Makefile /home/user/openmontage/.venv/bin/python ;;
+    remcp)        has_mcp=1; need_cmd r2mcp; need_mcp radare2 yaraflux
+                  need_py /opt/mcp/YaraFlux/.venv/bin/python /opt/mcp/YaraFlux yaraflux_mcp_server.mcp_server ;;
+    openmontage)  need_file /home/user/openmontage/remotion-composer/node_modules/.package-lock.json
+                  need_py /home/user/openmontage/.venv/bin/python /home/user/openmontage yaml pydantic openai fastapi pythainlp ;;
     ytshorts)     need_file "$HOME/.claude/skills/youtube-shorts-factory/SKILL.md"
-                  python3 -c 'import youtube_transcript_api' 2>/dev/null || missing+=("Python package youtube-transcript-api") ;;
+                  need_py python3 / youtube_transcript_api ;;
     filee)        need_cmd filee ;;
     *) return 1 ;;
   esac

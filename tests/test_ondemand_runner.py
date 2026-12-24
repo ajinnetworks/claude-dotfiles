@@ -30,7 +30,7 @@ class OndemandRunnerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("ytshorts installed", result.stdout)
         self.assertIn("SKILL.md", result.stderr)
-        self.assertIn("youtube-transcript-api", result.stderr)
+        self.assertIn("youtube_transcript_api", result.stderr)
         self.assertIn("git clone failed", result.stderr)
 
     def test_succeeds_when_the_part_is_usable(self):
@@ -52,6 +52,27 @@ class OndemandRunnerTest(unittest.TestCase):
         result = self.run_part("omniroute", "exit 0")
         self.assertEqual(result.returncode, 1)
         self.assertIn("MCP server omniroute", result.stderr)
+
+    def test_failed_yaraflux_install_leaves_no_venv_behind(self):
+        """The venv is created before its packages; a leftover one would make a re-run skip the install."""
+        with tempfile.TemporaryDirectory() as tmp:
+            mcp, fake_bin = pathlib.Path(tmp) / "mcp", pathlib.Path(tmp) / "bin"
+            fake_bin.mkdir()
+            tools = {
+                "r2mcp": "exit 0",
+                "git": 'if [ "$1" = clone ]; then mkdir -p "$4"; touch "$4/uv.lock" "$4/pyproject.toml"; fi',
+                "uv": 'if [ "$1" = venv ]; then mkdir -p .venv/bin; cp /bin/true .venv/bin/python; else exit 1; fi',
+            }
+            for name, body in tools.items():
+                (fake_bin / name).write_text(f"#!/bin/bash\n{body}\n", encoding="utf-8")
+                (fake_bin / name).chmod(0o755)
+            text = (ROOT / "setup" / "remcp.sh").read_text(encoding="utf-8")
+            text = text.replace("M=/opt/mcp", f"M={mcp}").replace('export PATH="', f'export PATH="{fake_bin}:')
+            env = {"HOME": tmp, "PATH": os.environ["PATH"], "LOG": f"{tmp}/log", "CLAUDE_BIN": "/bin/true"}
+            subprocess.run(["bash", "-c", text], env=env, check=True, capture_output=True, timeout=30)
+            self.assertIn("YaraFlux install failed", (pathlib.Path(tmp) / "log").read_text(encoding="utf-8"))
+            self.assertTrue((mcp / "YaraFlux").is_dir())
+            self.assertFalse((mcp / "YaraFlux" / ".venv").exists())
 
     def test_every_part_has_a_check(self):
         for part in ondemand_parts():
