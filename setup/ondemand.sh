@@ -1,0 +1,48 @@
+#!/bin/bash
+# Runs one on-demand part, then checks that the tools it should provide are really there. The install-<part> commands
+# that install.sh writes call this. The parts themselves are non-blocking and exit 0 even when every step failed, so
+# their exit code alone says nothing. Exits 1 when the part failed or something is missing.
+# Usage: ondemand.sh <part>   (CLAUDE_BIN, DOTFILES_DIR, LOG exported)
+: "${CLAUDE_BIN:?}" "${DOTFILES_DIR:?}" "${LOG:?}"
+part="${1:?usage: ondemand.sh <part>}"
+export PATH="/opt/node22/bin:$HOME/.local/bin:$PATH"
+
+missing=()
+need_cmd()  { local c; for c in "$@"; do command -v "$c" >/dev/null || missing+=("command $c"); done; }
+need_file() { local f; for f in "$@"; do [ -s "$f" ] || missing+=("file $f"); done; }
+need_mcp()  { local m; for m in "$@"; do "$CLAUDE_BIN" mcp get "$m" >/dev/null 2>&1 || missing+=("MCP server $m"); done; }
+
+# What each part must leave behind. A part without an entry here is refused, so a new part needs one.
+has_mcp=0
+check_part() {
+  case "$part" in
+    omniroute)    has_mcp=1; need_cmd omniroute; need_mcp omniroute ;;
+    design-tools) has_mcp=1; need_cmd agent-browser design.md astryx figma-developer-mcp; need_mcp figma-context ;;
+    remcp)        has_mcp=1; need_cmd r2mcp; need_file /opt/mcp/YaraFlux/.venv/bin/python; need_mcp radare2 yaraflux ;;
+    openmontage)  need_file /home/user/openmontage/Makefile /home/user/openmontage/.venv/bin/python ;;
+    ytshorts)     need_file "$HOME/.claude/skills/youtube-shorts-factory/SKILL.md"
+                  python3 -c 'import youtube_transcript_api' 2>/dev/null || missing+=("Python package youtube-transcript-api") ;;
+    filee)        need_cmd filee ;;
+    *) return 1 ;;
+  esac
+}
+check_part || { echo "$part: no check defined in setup/ondemand.sh" >&2; exit 1; }
+missing=()
+
+log_start=$(( $(stat -c %s "$LOG" 2>/dev/null || echo 0) + 1 ))
+bash "$DOTFILES_DIR/setup/$part.sh"; rc=$?
+hash -r
+check_part
+
+# Steps that failed in this run only: the log is append-only
+failed_steps="$(tail -c "+$log_start" "$LOG" 2>/dev/null | grep -E "^\[$part\] .*(failed|stopping|skipped)")"
+if [ "$rc" -ne 0 ] || [ "${#missing[@]}" -gt 0 ]; then
+  echo "$part NOT installed (exit code $rc); log: $LOG" >&2
+  [ "${#missing[@]}" -gt 0 ] && printf '  missing: %s\n' "${missing[@]}" >&2
+  [ -n "$failed_steps" ] && echo "$failed_steps" >&2
+  exit 1
+fi
+echo "$part installed; log: $LOG."
+if [ -n "$failed_steps" ]; then echo "Warning, some steps failed:" >&2; echo "$failed_steps" >&2; fi
+[ "$has_mcp" -eq 1 ] && echo "Start a new session to use its MCP server."
+exit 0

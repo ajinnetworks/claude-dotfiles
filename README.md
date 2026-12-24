@@ -22,6 +22,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `setup/openmontage.sh` | `/home/user/openmontage` | OpenMontage(영상 제작): make setup, 개발 의존성, Piper 음성, Remotion이 기본 설치 Chrome을 쓰도록 연결. 필요할 때 `install-openmontage`로 실행(첫 설치 수 분~15분) |
 | `setup/remcp.sh` | `/opt/mcp`, `/usr/local` | radare2 6.2.6 + r2mcp 1.9.0 + YaraFlux(커밋 1c4769d) 빌드·설치, `radare2`·`yaraflux` MCP 등록. 필요할 때 `install-remcp`로 실행(첫 설치는 빌드 포함 수 분) |
 | `setup/ytshorts.sh` | `~/.claude/skills/youtube-shorts-factory` | youtube-shorts-factory 스킬 + `youtube-transcript-api`. 필요할 때 `install-ytshorts`로 실행 |
+| `setup/ondemand.sh` | `install-<part>` 명령의 실행기 | 부분을 실행한 뒤 실제로 쓸 수 있는지(명령·파일·MCP 등록) 확인한다. 빠진 것이 있으면 목록을 출력하고 1로 종료. 새 부분을 추가하면 여기에 확인 항목도 추가 |
 | `setup/filee.sh` | `~/.local/share/filee`, `~/.local/bin/filee` | Filee(오프라인 파일 변환 CLI·앱) 공식 linux-x64 배포본. 버전·SHA256 고정, 실패하면 0이 아닌 코드로 종료. 필요할 때 `install-filee`로 실행 |
 | `docs/checks/` | — (설치되지 않음) | 셋업 변경 후 새 세션 점검 기록(공개용 가린 사본)과 목록 [`docs/checks/README.md`](docs/checks/README.md) |
 | `scripts/list-merged-branches.sh` | — (설치되지 않음) | 지워도 되는 원격 브랜치 목록. 기본은 `claude/` 접두사, base `main`. base에 없는 커밋이 0개이거나, 머지 커밋이 base에서 도달 가능한(스쿼시·리베이스 머지 포함) PR의 head가 브랜치 끝과 같으면 DELETE, 열린 PR이 있거나 덮지 못한 커밋이 있으면 KEEP. 아무것도 지우지 않고 보고(`--format report`) 또는 삭제 명령(`--format git`/`gh`, 대상 저장소를 URL로 지정하고 브랜치 이름은 셸 이스케이프)만 출력. `gh` 로그인 필요 |
