@@ -28,6 +28,8 @@ check_part() {
     ytshorts)     need_file "$HOME/.claude/skills/youtube-shorts-factory/SKILL.md"
                   need_py python3 / youtube_transcript_api ;;
     filee)        need_cmd filee ;;
+    craft-anything) has_mcp=1; need_file "$HOME/.cargo/bin/craft-anything-cli" "$HOME/.claude/skills/craft-anything/SKILL.md"
+                  need_mcp craft-anything ;;
     *) return 1 ;;
   esac
 }

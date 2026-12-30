@@ -5,7 +5,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 ## WHAT
 | 경로 | 설치 위치 / 역할 | 내용 |
 |---|---|---|
-| `install.sh` | 진입점 (setup script가 실행) | CLAUDE.md 복사 후 `setup/*.sh`를 `START_PARTS` 순서(plugins → design-skills → extra-skills → own-skills → skill-packs → chrome-devtools)대로 실행. `ONDEMAND_PARTS`(현재 omniroute, design-tools, openmontage, remcp, ytshorts, filee)는 시작 때 실행하지 않고 `install-<part>` 명령만 만든다 |
+| `install.sh` | 진입점 (setup script가 실행) | CLAUDE.md 복사 후 `setup/*.sh`를 `START_PARTS` 순서(plugins → design-skills → extra-skills → own-skills → skill-packs → chrome-devtools)대로 실행. `ONDEMAND_PARTS`(현재 omniroute, design-tools, openmontage, remcp, ytshorts, filee, craft-anything)는 시작 때 실행하지 않고 `install-<part>` 명령만 만든다 |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | 디자인·UI·문서·브라우저·의사결정 작업의 스킬 우선순위 |
 | `setup/plugins.sh` | — | 플러그인: anthropics/skills 3종, legalize-kr(+MCP 차단), Codex 플러그인·CLI, 21st, egm(설계 문서 작성·리뷰), humanizer-kr |
 | `setup/codex-default-model.py` | `~/.codex/config.toml` | 기본 모델을 TOML 루트에 설정(없을 때만, 기존 표 보존) |
@@ -29,6 +29,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `setup/ytshorts.sh` | `~/.claude/skills/youtube-shorts-factory` | youtube-shorts-factory 스킬 + `youtube-transcript-api`. 필요할 때 `install-ytshorts`로 실행 |
 | `setup/ondemand.sh` | `install-<part>` 명령의 실행기 | 부분을 실행한 뒤 실제로 쓸 수 있는지(명령·파일·MCP 등록) 확인한다. 빠진 것이 있으면 목록을 출력하고 1로 종료. 새 부분을 추가하면 여기에 확인 항목도 추가 |
 | `setup/filee.sh` | `~/.local/share/filee`, `~/.local/bin/filee` | Filee(오프라인 파일 변환 CLI·앱) 공식 linux-x64 배포본. 버전·SHA256 고정, 실패하면 0이 아닌 코드로 종료. 필요할 때 `install-filee`로 실행 |
+| `setup/craft-anything.sh` | `/opt/craft-anything`, `~/.cargo/bin/craft-anything-cli`, `~/.claude/skills/craft-anything` | [Craft Anything](https://github.com/storytold/craft-anything)(소프트웨어·웹사이트 분석 CLI·MCP)을 고정 커밋에서 빌드하고 `craft-anything` MCP를 등록. Clean room 기본값(`deep_mode = false`)은 바꾸지 않는다. 실패하면 0이 아닌 코드로 종료. 필요할 때 `install-craft-anything`로 실행(빌드 약 6분). `craft-anything` 클라우드 환경은 자체 setup script로 같은 커밋을 설치한다 |
 | `docs/checks/` | — (설치되지 않음) | 셋업 변경 후 새 세션 점검 기록(공개용 가린 사본)과 목록 [`docs/checks/README.md`](docs/checks/README.md) |
 | `scripts/list-merged-branches.sh` | — (설치되지 않음) | 지워도 되는 원격 브랜치 목록. 기본은 `claude/` 접두사, base `main`. base에 없는 커밋이 0개이거나, 머지 커밋이 base에서 도달 가능한(스쿼시·리베이스 머지 포함) PR의 head가 브랜치 끝과 같으면 DELETE, 열린 PR이 있거나 덮지 못한 커밋이 있으면 KEEP. 아무것도 지우지 않고 보고(`--format report`) 또는 삭제 명령(`--format git`/`gh`, 대상 저장소를 URL로 지정하고 브랜치 이름은 셸 이스케이프)만 출력. `gh` 로그인 필요 |
 
@@ -67,7 +68,7 @@ exit 0
 - 실행 주체 판별: 로그의 `start` 줄에 `boot=`(컨테이너 부팅 시각)과 `since_boot=`(부팅 후 경과 초)가 남는다. setup script 실행이면 보통 부팅 직후(수 분 이내), 세션 중 수동 재실행이면 그보다 크다. 끝 줄의 `took=`는 소요 시간. 판별을 위해 로그를 지우지 말 것(append 전용).
 - 필요할 때만 설치하는 부분: `install.sh`의 `ONDEMAND_PARTS`. 세션 시작 때 실행하지 않고, 저장소 사본을 `/usr/local/share/claude-dotfiles`에 남긴 뒤 `/usr/local/bin/install-<part>` 명령을 만든다. OmniRoute를 여기로 옮긴 이유: npm 설치에 깨끗한 컨테이너 기준 약 70초가 들고, 첫 MCP 기동(비밀번호 설정·키 발급·재시작 2회)이 Claude의 MCP 연결 제한 30초를 넘겨 매 세션 연결에 실패했다. 지금은 `install-omniroute`가 첫 준비까지 끝낸다. design-tools(agent-browser·DESIGN.md·Astryx CLI, Figma Context MCP)는 npm 설치가 약 20초로 design-tools 시간의 대부분이라 옮겼고, 기본 라우팅에 쓰는 ui-ux-pro-max 스킬은 `setup/design-skills.sh`로 분리해 시작 때 그대로 설치한다. 그래서 Astryx 최신판도 세션마다가 아니라 `install-design-tools`를 실행할 때 받는다. MCP는 설치 직후가 아니라 그 세션이 쉬었다가 재개될 때 로드된다. 새 세션은 새 컨테이너라 설치한 도구가 없다. `claude/CLAUDE.md`의 "필요할 때 설치하는 도구" 표가 Claude에게 언제 어떤 `install-*`를 실행할지 알려 준다.
 - 설치 로그: 시작 시 실행되는 부분은 `/tmp/dotfiles-install.log`. 각 부분은 실패해도 다음 부분을 계속한다. 줄 머리의 `[plugins]`·`[design-skills]`·`[extra-skills]`·`[own-skills]`·`[skill-packs]`·`[chrome-devtools]`로 구분. `install-<part>`로 실행하는 부분은 `/tmp/<part>-install.log`(예: `/tmp/omniroute-install.log`)에 따로 남고, 명령이 끝날 때 그 경로를 출력한다.
-- 버전 갱신: `setup/design-skills.sh`의 `UUPM_COMMIT`, `setup/design-tools.sh`의 `NPM_TOOLS`, `setup/omniroute.sh`의 `OMNIROUTE_VERSION`, `setup/extra-skills.sh`의 `ICODES_COMMIT`·`ADEBATE_COMMIT`·`ASKILLS_COMMIT`, `setup/filee.sh`의 `FILEE_VERSION`·`FILEE_SHA256`(함께 변경), `setup/skill-packs.sh`의 `ECC_VERSION`·`MOTION_COMMIT`, `setup/chrome-devtools.sh`의 `CDT_VERSION`. 새 릴리스를 검토한 뒤에만 올린다. 예외: Astryx CLI(`@astryxdesign/cli@latest`)는 의도적으로 최신판을 따른다. taste-skill과 `setup/plugins.sh`의 플러그인도 고정하지 않고 기본 브랜치를 따른다.
+- 버전 갱신: `setup/design-skills.sh`의 `UUPM_COMMIT`, `setup/design-tools.sh`의 `NPM_TOOLS`, `setup/omniroute.sh`의 `OMNIROUTE_VERSION`, `setup/extra-skills.sh`의 `ICODES_COMMIT`·`ADEBATE_COMMIT`·`ASKILLS_COMMIT`, `setup/filee.sh`의 `FILEE_VERSION`·`FILEE_SHA256`(함께 변경), `setup/craft-anything.sh`의 `CRAFT_COMMIT`, `setup/skill-packs.sh`의 `ECC_VERSION`·`MOTION_COMMIT`, `setup/chrome-devtools.sh`의 `CDT_VERSION`. 새 릴리스를 검토한 뒤에만 올린다. 예외: Astryx CLI(`@astryxdesign/cli@latest`)는 의도적으로 최신판을 따른다. taste-skill과 `setup/plugins.sh`의 플러그인도 고정하지 않고 기본 브랜치를 따른다.
 - 자체 스킬 추가: `skills/<이름>/SKILL.md` 폴더를 만들면 `setup/own-skills.sh`가 다음 세션부터 설치한다. 스킬 안의 `*.sh`도 CI의 bash -n·ShellCheck 대상이다.
 - 로컬 점검: `bash -n` + `shellcheck` (모든 `*.sh`), 필요하면 깨끗한 컨테이너에서 `bash install.sh` 실행.
 - CI: PR마다 `.github/workflows/check.yml`의 `lint` 잡 실행(bash -n, ShellCheck, 필수 파일·실행 권한, Python·JSON·JS 문법, `tests/` 단위 테스트, 비밀정보 패턴).

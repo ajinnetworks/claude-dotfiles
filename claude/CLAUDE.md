@@ -52,6 +52,7 @@
 | OpenMontage (영상 제작) | `test -d /home/user/openmontage/.venv` | `install-openmontage` | 첫 설치 수 분~15분. 백그라운드로 실행 |
 | youtube-shorts-factory 스킬 (유튜브 쇼츠 제작) | `test -f /root/.claude/skills/youtube-shorts-factory/SKILL.md` | `install-ytshorts` | git clone + `youtube-transcript-api` pip 설치. 설치 직후 같은 세션에서 스킬이 로드된다(2026-12-24 확인). 안 보이면 이 세션이 재개된 뒤 다시 확인 |
 | Filee `filee` CLI (이미지·PDF·HWP/HWPX·Office·CAD 등 파일 형식 변환) | `command -v filee` | `install-filee` | 297MB. MCP가 아니므로 설치 직후 바로 사용. 예: `filee convert a.md --to hwpx` |
+| Craft Anything CLI·`craft-anything` MCP (소프트웨어·웹사이트 분석, 재구현 비교) | `command -v craft-anything-cli` | `install-craft-anything` | 빌드 약 6분. 백그라운드로 실행. 기본은 Clean room(대상 내부를 읽지 않음). Deep mode는 사용자가 분석 권한이 있다고 확인하고 요청할 때만 켠다 |
 
 - 명령이 없으면(`command -v install-<이름>` 실패) 설치하지 말고 사용자에게 알린다.
 - MCP 서버는 설치 직후에는 로드되지 않고, 이 세션이 쉬었다가 재개될 때 로드된다(2026-12-24 확인). 새 세션은 컨테이너가 새로 만들어져 설치한 도구가 없으므로 새 세션을 권하지 않는다. 설치 후 "잠시 쉬었다가 이 세션에서 이어서 요청하면 MCP를 쓸 수 있다"고 알리고, CLI로 할 수 있는 부분은 계속 진행한다.
