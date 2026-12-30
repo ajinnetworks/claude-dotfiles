@@ -223,9 +223,36 @@ def parse_doc(dataset: str, path: str, oid: str = "") -> Doc | None:
     return None
 
 
+CASE_TOKEN = re.compile(r"^(\d{2,4}[가-힣]+)(\d+)$")  # 2021므15145 -> ("2021므", "15145")
+
+
+def case_numbers(case_no: str) -> list[str]:
+    """Full case numbers in a filename's case part, expanding abbreviated ones.
+
+    A combined judgment writes later numbers of the same year and type as digits only:
+    "2021므15145_15152" holds 2021므15145 and 2021므15152. A digits-only token takes the year and type
+    of the full number right before it; any other token (본소, 반소...) ends that run.
+    """
+    out: list[str] = []
+    prefix = ""
+    for tok in case_no.split("_"):
+        m = CASE_TOKEN.match(tok)
+        if m:
+            prefix = m.group(1)
+            out.append(tok)
+        elif tok.isdigit() and prefix:
+            out.append(prefix + tok)
+        else:
+            prefix = ""
+    return out
+
+
 def match_case_no(doc: Doc, query: str) -> bool:
-    """True when the case number appears as a whole token in the filename (2003다1205 != 2003다12050)."""
-    return re.search(rf"(?:^|_){re.escape(norm(query))}(?!\d)", doc.case_no) is not None
+    """True when the case number is one of the filename's case numbers (2003다1205 != 2003다12050)."""
+    q = norm(query)
+    if q in case_numbers(doc.case_no):
+        return True
+    return re.search(rf"(?:^|_){re.escape(q)}(?!\d)", doc.case_no) is not None
 
 
 def filter_docs(docs: Iterable[Doc], *, kind: str | None = None, scope: str | None = None,
@@ -356,6 +383,10 @@ class Repo:
 def resolve_law_path(repo: Repo, law: str, category: str | None) -> tuple[str, str]:
     law_dir = "kr/" + norm(law)
     files = [p for p in repo.text("ls-tree", "--name-only", REMOTE_REF, f"{law_dir}/").splitlines() if p.endswith(".md")]
+    if not files:
+        # Deleted from the current tree (폐지·통합): its history still holds the versions for earlier dates
+        files = sorted({p for p in repo.text("log", "--format=", "--name-only", REMOTE_REF, "--", f"{law_dir}/").splitlines()
+                        if p.startswith(f"{law_dir}/") and p.endswith(".md") and "/" not in p[len(law_dir) + 1:]})
     if not files:
         dirs = [n[3:] for n in repo.text("ls-tree", "-d", "--name-only", REMOTE_REF, "kr/").splitlines()]
         key = norm(law)

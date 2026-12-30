@@ -1,9 +1,12 @@
 """Unit tests for the pure parts of tools/legalize/law_lookup.py (no network, no git).
-Ported from ajinnetworks/legalize-kr legalize-tools/test_law_lookup.py (pytest) to unittest.
+Ported from ajinnetworks/legalize-kr legalize-tools/test_law_lookup.py (pytest) to unittest; keep both in step.
 Run: python3 -m unittest discover -s tests"""
 import importlib.util
+import os
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 
 _PATH = pathlib.Path(__file__).resolve().parent.parent / "tools" / "legalize" / "law_lookup.py"
@@ -170,6 +173,70 @@ class DatasetPathTest(unittest.TestCase):
         text = "# 사건\n\n## 판시사항\n요지A\n\n## 참조조문\n민법 제1조\n"
         self.assertEqual(ll.extract_section(text, "판시사항"), "요지A")
         self.assertIsNone(ll.extract_section(text, "판결요지"))
+
+
+class _GitRepo:
+    """Stands in for Repo: same text() over a throwaway repository with REMOTE_REF set."""
+
+    def __init__(self, path):
+        self.dir = path
+
+    def text(self, *args):
+        return subprocess.run(["git", "-C", str(self.dir), "-c", "core.quotepath=off", *args],
+                              capture_output=True, text=True, check=True).stdout
+
+
+def _deleted_law_repo(root: pathlib.Path) -> _GitRepo:
+    """kr/폐지법/법률.md added in 2020 and deleted in 2024; kr/현행법 stays."""
+    def git(*args, date="2020-01-01T00:00:00"):
+        env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True, env=env)
+    git("init", "-q")
+    law = root / "kr" / "폐지법"
+    law.mkdir(parents=True)
+    (law / "법률.md").write_text("---\n공포일자: 2020-01-01\n시행일자: 2020-02-01\n---\n##### 제1조 (목적)\n본문\n",
+                                 encoding="utf-8")
+    (root / "kr" / "현행법").mkdir()
+    (root / "kr" / "현행법" / "법률.md").write_text("x\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "add")
+    git("rm", "-q", "kr/폐지법/법률.md")
+    git("commit", "-q", "-m", "repeal", date="2024-01-01T00:00:00")
+    git("update-ref", ll.REMOTE_REF, "HEAD")
+    return _GitRepo(root)
+
+
+class ReviewFixesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_it_should_match_abbreviated_later_case_numbers(self):
+        d = ll.parse_doc("prec", "가사/대법원/대법원_2022-01-14_2021므15145_15152.md")
+        self.assertTrue(ll.match_case_no(d, "2021므15145"))
+        self.assertTrue(ll.match_case_no(d, "2021므15152"))
+        self.assertFalse(ll.match_case_no(d, "2021므1515"))
+        self.assertFalse(ll.match_case_no(d, "2022므15152"))
+
+    def test_it_should_not_carry_case_type_past_other_tokens(self):
+        self.assertEqual(ll.case_numbers("2003가합91302_본소_2004가합20833_반소"), ["2003가합91302", "2004가합20833"])
+        self.assertEqual(ll.case_numbers("2003가합91302_본소_123"), ["2003가합91302"])
+
+    def test_it_should_resolve_a_law_deleted_from_the_current_tree(self):
+        repo = _deleted_law_repo(pathlib.Path(self.tmp.name))
+        self.assertEqual(ll.resolve_law_path(repo, "폐지법", None), ("법률", "kr/폐지법/법률.md"))
+        versions = ll.Repo.versions(repo, "kr/폐지법/법률.md")
+        self.assertEqual([v.deleted for v in versions], [True, False])
+        read = lambda c: ll.parse_frontmatter(repo.text("show", f"{c}:kr/폐지법/법률.md"))  # noqa: E731
+        v, _, _, _ = ll.select_version(versions, read, "2022-06-01", "시행일자")
+        self.assertEqual(v.commit, versions[1].commit)
+        with self.assertRaisesRegex(ll.LookupError_, "삭제"):
+            ll.select_version(versions, read, "2025-01-01", "시행일자")
+
+    def test_it_should_still_report_a_law_that_never_existed(self):
+        with self.assertRaisesRegex(ll.LookupError_, "찾지 못했습니다"):
+            ll.resolve_law_path(_deleted_law_repo(pathlib.Path(self.tmp.name)), "없는법", None)
 
 
 if __name__ == "__main__":
