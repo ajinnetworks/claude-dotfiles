@@ -114,6 +114,14 @@ UNUSED = (
     "hipaa-compliance",
     "llm-trading-agent-security",
     "scientific-problem-selection",
+    # long agent descriptions; the ECC agents that hide-agents.py keeps cover reviews and feature work
+    "adspirer-ads-agent",
+    "code-modernization",
+    "feature-dev",
+    "makeDoc",
+    "plugin-dev",
+    "pr-review-toolkit",
+    "searchfit-seo",
 )
 
 claude_dir = pathlib.Path.home() / ".claude"
