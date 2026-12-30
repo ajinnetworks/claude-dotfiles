@@ -64,5 +64,14 @@
 
 ## 전달 전 점검 (UI 작업)
 1. `design-taste-frontend` 사용 시 그 스킬의 checker·finish gate(`scripts/gate.mjs`) 통과. `ui-ux-pro-max` 사용 시 전달 전 체크리스트(`references/pro-rules.md`) 실행.
-2. Playwright로 결과물 스크린샷 1장 찍어 눈으로 확인.
+2. Playwright로 결과물 스크린샷 1장 찍어 눈으로 확인. `design-taste-frontend` 작업은 그 스킬이 자기 스크립트만 쓰라고 하므로 `scripts/shoot.mjs`로 찍는다.
 3. 확인하지 못한 값(색상·대비·성능 수치)은 "확인되지 않음"으로 표기.
+
+## design-taste-frontend 우회 규칙 (taste-skill 2.5.1, 커밋 952435f에서 확인)
+- 스킬 스크립트(`photos.mjs`, `icons.mjs` 등)는 `NODE_USE_ENV_PROXY=1`을 붙여 실행한다. 없으면 Node fetch가 프록시를 안 써서 네트워크가 실패한다.
+- `starter.html`로 시작하면 head의 안내 주석 블록(특히 `<meta name="page-kind" content="place">` 예시)을 지운다. 지우지 않으면 `gate.mjs`가 제품·서비스 페이지를 place로 잘못 분류한다.
+- `gate.mjs --start` 직후 첫 게이트 출력 `checking index.html (<kind>)`의 kind가 브리프와 같은지 확인한다.
+- GATE: PASS 뒤에도 스크린샷을 눈으로 확인한다. 게이트는 빈 프레임 절반, 렌더 색상 불일치 같은 문제를 놓친다.
+- 게이트는 `perf.mjs`를 돌리지 않는다. 전달 전 `perf.mjs`를 따로 실행한다. 제품 렌더 페이지의 이미지 width·height·lazy FAIL은 키트(`build.js`) 결함이라 페이지에서 못 고친다. 보고서에 그렇게 적는다.
+- 키트와 검사기가 충돌하는 FAIL(`iris-opens` 모먼트의 `container-edges`, 렌더 무대의 `hero-screen`)은 키트 파일을 고치지 말고 waiver 사유로 적거나 페이지 CSS로 해결한다.
+- 하드웨어 대체 사진은 Wikimedia에서만 받는다. 이 환경에서는 429로 거의 막힌다. 고객 사진을 먼저 요청하고, 없으면 브리프가 3D를 요구할 때만 제품 렌더 경로를 쓴다.
