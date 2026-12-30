@@ -98,6 +98,8 @@ UNUSED = (
     "servicenow-sdk",
     "twilio-developer-kit",
     "vanta",
+    # its start hooks add about 15,000 characters to every session; the Vercel connector stays on
+    "vercel",
     "zoom-plugin",
     # services whose connector is denied in deny-connectors.py
     "atlassian",
