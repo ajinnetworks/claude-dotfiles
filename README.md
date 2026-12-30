@@ -5,7 +5,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 ## WHAT
 | 경로 | 설치 위치 / 역할 | 내용 |
 |---|---|---|
-| `install.sh` | 진입점 (setup script가 실행) | CLAUDE.md 복사 후 `setup/*.sh`를 `START_PARTS` 순서(plugins → design-skills → extra-skills → own-skills → skill-packs → chrome-devtools)대로 실행. `ONDEMAND_PARTS`(현재 omniroute, design-tools, openmontage, remcp, ytshorts, filee, craft-anything)는 시작 때 실행하지 않고 `install-<part>` 명령만 만든다 |
+| `install.sh` | 진입점 (setup script가 실행) | CLAUDE.md 복사 후 `setup/*.sh`를 `START_PARTS` 순서(plugins → design-skills → extra-skills → own-skills → skill-packs → chrome-devtools)대로 실행. `ONDEMAND_PARTS`(현재 omniroute, design-tools, openmontage, remcp, ytshorts, filee, craft-anything, legalize)는 시작 때 실행하지 않고 `install-<part>` 명령만 만든다 |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` | 디자인·UI·문서·브라우저·의사결정 작업의 스킬 우선순위 |
 | `setup/plugins.sh` | — | 플러그인: anthropics/skills 3종, legalize-kr(+MCP 차단), Codex 플러그인·CLI, 21st, egm(설계 문서 작성·리뷰), humanizer-kr |
 | `setup/codex-default-model.py` | `~/.codex/config.toml` | 기본 모델을 TOML 루트에 설정(없을 때만, 기존 표 보존) |
@@ -28,6 +28,7 @@ Claude Code 클라우드 세션용 사용자 설정과 설치 스크립트.
 | `setup/openmontage.sh` | `/home/user/openmontage` | OpenMontage(영상 제작): make setup, 개발 의존성, Piper 음성, Remotion이 기본 설치 Chrome을 쓰도록 연결. 필요할 때 `install-openmontage`로 실행(첫 설치 수 분~15분) |
 | `setup/remcp.sh` | `/opt/mcp`, `/usr/local` | radare2 6.2.6 + r2mcp 1.9.0 + YaraFlux(커밋 1c4769d) 빌드·설치, `radare2`·`yaraflux` MCP 등록. 필요할 때 `install-remcp`로 실행(첫 설치는 빌드 포함 수 분) |
 | `setup/ytshorts.sh` | `~/.claude/skills/youtube-shorts-factory` | youtube-shorts-factory 스킬 + `youtube-transcript-api`. 필요할 때 `install-ytshorts`로 실행 |
+| `setup/legalize.sh`, `tools/legalize/law_lookup.py` | `~/.local/bin/law_lookup`, 데이터는 첫 사용 때 `~/.cache/legalize-kr` | 한국 법령·판례·행정규칙·자치법규 조회 CLI. legalize-kr Git 미러를 blobless clone으로 읽어 GitHub REST API 제한 환경에서도 동작(플러그인 MCP·`legalize-cli`는 실패). 기준일에 시행 중인 버전을 시행일자로 고른다. 원본은 [ajinnetworks/legalize-kr](https://github.com/ajinnetworks/legalize-kr) `legalize-tools/`, 바꿀 때는 두 곳을 함께 고친다. 필요할 때 `install-legalize`로 실행(설치는 1초 미만, 첫 조회는 clone 포함 약 2분). 테스트 `tests/test_law_lookup.py`, `tests/test_legalize_part.py` |
 | `setup/ondemand.sh` | `install-<part>` 명령의 실행기 | 부분을 실행한 뒤 실제로 쓸 수 있는지(명령·파일·MCP 등록) 확인한다. 빠진 것이 있으면 목록을 출력하고 1로 종료. 새 부분을 추가하면 여기에 확인 항목도 추가 |
 | `setup/filee.sh` | `~/.local/share/filee`, `~/.local/bin/filee` | Filee(오프라인 파일 변환 CLI·앱) 공식 linux-x64 배포본. 버전·SHA256 고정, 실패하면 0이 아닌 코드로 종료. 필요할 때 `install-filee`로 실행 |
 | `setup/craft-anything.sh` | `/opt/craft-anything`, `~/.cargo/bin/craft-anything-cli`, `~/.claude/skills/craft-anything` | [Craft Anything](https://github.com/storytold/craft-anything)(소프트웨어·웹사이트 분석 CLI·MCP)을 고정 커밋에서 빌드하고 `craft-anything` MCP를 등록. Clean room 기본값(`deep_mode = false`)은 바꾸지 않는다. 실패하면 0이 아닌 코드로 종료. 필요할 때 `install-craft-anything`로 실행(빌드 약 6분). `craft-anything` 클라우드 환경은 자체 setup script로 같은 커밋을 설치한다 |
