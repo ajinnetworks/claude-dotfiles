@@ -39,6 +39,9 @@ if python3 "$DOTFILES_DIR/setup/deny-connectors.py" >>"$LOG" 2>&1; then log "den
 # Synced plugins that duplicate a personal skill: after the parts, which install those skills
 if python3 "$DOTFILES_DIR/setup/disable-plugins.py" >>"$LOG" 2>&1; then log "disable-plugins ok"; else log "disable-plugins failed"; fi
 
+# ECC agents this user's work does not need
+if python3 "$DOTFILES_DIR/setup/hide-agents.py" >>"$LOG" 2>&1; then log "hide-agents ok"; else log "hide-agents failed"; fi
+
 # 3) On-demand parts: not run at start (slow, and OmniRoute's first MCP start outlasts the 30s connect timeout).
 # Keep a copy of this checkout (the setup script deletes it) and write one command per part: install-<part>
 ONDEMAND_DIR=/usr/local/share/claude-dotfiles

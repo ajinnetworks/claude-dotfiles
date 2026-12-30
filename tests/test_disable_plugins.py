@@ -63,7 +63,7 @@ class DisablePluginsTest(unittest.TestCase):
 
     def test_it_should_disable_unused_plugins_without_a_replacement(self):
         self.run_script()
-        self.assertEqual(len(self.unused()), 78)
+        self.assertEqual(len(self.unused()), 85)
         for name in self.unused():
             self.assertIs(self.plugins()[f"{name}@synced"], False)
 
