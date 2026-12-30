@@ -9,14 +9,21 @@ CLONE_TIMEOUT=120
 ECC_TIMEOUT=300
 mkdir -p "$REPOS_DIR" "$CLAUDE_DIR/skills"
 
-# 1) taste-skill (design-taste-frontend): follows the default branch; its installer links it into ~/.claude/skills
+# fetch_pinned <dir> <repo> <commit>: put exactly that commit in <dir>; does nothing when it is already there
+fetch_pinned() {
+  [ "$(git -C "$1" rev-parse HEAD 2>/dev/null)" = "$3" ] && return 0
+  rm -rf "$1"
+  { git init -q "$1" \
+      && timeout "$CLONE_TIMEOUT" git -C "$1" fetch -q --depth 1 "$2" "$3" \
+      && git -C "$1" checkout -q FETCH_HEAD; } >>"$LOG" 2>&1
+}
+
+# 1) taste-skill 2.6 (design-taste-frontend), pinned: claude/CLAUDE.md has rules for this version, so change both
+# together. Its installer links it into ~/.claude/skills
 TASTE_REPO="https://github.com/leonxlnx/taste-skill"
+TASTE_COMMIT="bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb"
 taste="$REPOS_DIR/taste-skill"
-if [ -d "$taste/.git" ]; then
-  timeout "$CLONE_TIMEOUT" git -C "$taste" pull -q --ff-only >>"$LOG" 2>&1 || log "taste-skill update failed"
-else
-  timeout "$CLONE_TIMEOUT" git clone -q --depth 1 "$TASTE_REPO" "$taste" >>"$LOG" 2>&1 || log "taste-skill clone failed"
-fi
+fetch_pinned "$taste" "$TASTE_REPO" "$TASTE_COMMIT" || log "taste-skill fetch failed"
 if [ -x "$taste/install.sh" ] && bash "$taste/install.sh" >>"$LOG" 2>&1; then
   log "taste-skill installed"
 else
@@ -43,12 +50,7 @@ MOTION_COMMIT="a57e6d245ec4982fd804db5ac38711569bdfd094"
 motion="$REPOS_DIR/motionsites"
 motion_skill="$motion/plugins/motionsites-web-builder/skills/motionsites-web-builder"
 motion_link="$CLAUDE_DIR/skills/motionsites-web-builder"
-if [ "$(git -C "$motion" rev-parse HEAD 2>/dev/null)" != "$MOTION_COMMIT" ]; then
-  rm -rf "$motion"
-  { git init -q "$motion" \
-      && timeout "$CLONE_TIMEOUT" git -C "$motion" fetch -q --depth 1 "$MOTION_REPO" "$MOTION_COMMIT" \
-      && git -C "$motion" checkout -q FETCH_HEAD; } >>"$LOG" 2>&1 || log "motionsites fetch failed"
-fi
+fetch_pinned "$motion" "$MOTION_REPO" "$MOTION_COMMIT" || log "motionsites fetch failed"
 if [ -f "$motion_skill/SKILL.md" ]; then
   [ -L "$motion_link" ] || rm -rf "$motion_link"
   ln -sfn "$motion_skill" "$motion_link" && log "motionsites-web-builder installed"

@@ -22,7 +22,7 @@
 
 | 작업 | 1순위 | 2순위(보조) | 조건·비고 |
 |---|---|---|---|
-| 코드로 만드는 웹/앱 UI (페이지·컴포넌트) | `design-taste-frontend` (taste-skill 2.5, 개인 스킬. 플러그인판 `anthropic-skills:design-taste-frontend` 아님) | `ui-ux-pro-max` (스타일·색·폰트·UX 규칙 결정) | 프로젝트가 `@astryxdesign` 사용 → `astryx` 우선. shadcn/Tailwind 프로젝트 → `ui-styling` 보조 |
+| 코드로 만드는 웹/앱 UI (페이지·컴포넌트) | `design-taste-frontend` (taste-skill 2.6, 개인 스킬. 플러그인판 `anthropic-skills:design-taste-frontend` 아님) | `ui-ux-pro-max` (스타일·색·폰트·UX 규칙 결정) | 프로젝트가 `@astryxdesign` 사용 → `astryx` 우선. shadcn/Tailwind 프로젝트 → `ui-styling` 보조 |
 | 시네마틱 랜딩·히어로 (영상 배경·모션 중심 마케팅 페이지) | `motionsites-web-builder` | `design-taste-frontend` (기존 프로젝트의 컴포넌트 규칙 적용) | 레퍼런스 디자인 1개를 골라 변형. 점검은 `scripts/shoot.py` + `references/review.md`. 대시보드·앱 화면·일반 컴포넌트는 위 행 사용 |
 | 디자인 토큰·디자인 시스템 | `design-system` | `design:design-system` (감사·문서화) | 토큰 3계층 유지: primitive → semantic → component |
 | DESIGN.md 파일 | `design.md` CLI (`design.md lint DESIGN.md`) | `ui-ux-pro-max` | 전달 전 lint 통과 필수 |
@@ -63,15 +63,12 @@
 - 실패하면 명령이 출력한 로그 경로(`/tmp/*-install.log`, `/tmp/dotfiles-install.log`)의 끝부분을 확인해 원인을 보고한다.
 
 ## 전달 전 점검 (UI 작업)
-1. `design-taste-frontend` 사용 시 그 스킬의 checker·finish gate(`scripts/gate.mjs`) 통과. `ui-ux-pro-max` 사용 시 전달 전 체크리스트(`references/pro-rules.md`) 실행.
-2. Playwright로 결과물 스크린샷 1장 찍어 눈으로 확인. `design-taste-frontend` 작업은 그 스킬이 자기 스크립트만 쓰라고 하므로 `scripts/shoot.mjs`로 찍는다.
+1. `design-taste-frontend` 사용 시 그 스킬의 `scripts/look.mjs`를 실행해(전체 페이지는 `--full`) 지적 사항을 고친다. `ui-ux-pro-max` 사용 시 전달 전 체크리스트(`references/pro-rules.md`) 실행.
+2. Playwright로 결과물 스크린샷 1장 찍어 눈으로 확인. `design-taste-frontend` 작업은 `look.mjs`가 `.taste-skill/look/`에 남긴 이미지로 대신한다.
 3. 확인하지 못한 값(색상·대비·성능 수치)은 "확인되지 않음"으로 표기.
 
-## design-taste-frontend 우회 규칙 (taste-skill 2.5.1, 커밋 952435f에서 확인)
-- 스킬 스크립트(`photos.mjs`, `icons.mjs` 등)는 `NODE_USE_ENV_PROXY=1`을 붙여 실행한다. 없으면 Node fetch가 프록시를 안 써서 네트워크가 실패한다.
-- `starter.html`로 시작하면 head의 안내 주석 블록(특히 `<meta name="page-kind" content="place">` 예시)을 지운다. 지우지 않으면 `gate.mjs`가 제품·서비스 페이지를 place로 잘못 분류한다.
-- `gate.mjs --start` 직후 첫 게이트 출력 `checking index.html (<kind>)`의 kind가 브리프와 같은지 확인한다.
-- GATE: PASS 뒤에도 스크린샷을 눈으로 확인한다. 게이트는 빈 프레임 절반, 렌더 색상 불일치 같은 문제를 놓친다.
-- 게이트는 `perf.mjs`를 돌리지 않는다. 전달 전 `perf.mjs`를 따로 실행한다. 제품 렌더 페이지의 이미지 width·height·lazy FAIL은 키트(`build.js`) 결함이라 페이지에서 못 고친다. 보고서에 그렇게 적는다.
-- 키트와 검사기가 충돌하는 FAIL(`iris-opens` 모먼트의 `container-edges`, 렌더 무대의 `hero-screen`)은 키트 파일을 고치지 말고 waiver 사유로 적거나 페이지 CSS로 해결한다.
-- 하드웨어 대체 사진은 Wikimedia에서만 받는다. 이 환경에서는 429로 거의 막힌다. 고객 사진을 먼저 요청하고, 없으면 브리프가 3D를 요구할 때만 제품 렌더 경로를 쓴다.
+## design-taste-frontend 보충 규칙 (taste-skill 2.6, 커밋 bada7b7)
+- 새 작업은 2.6 방식(`style.mjs` → 제작 → `look.mjs`)으로 한다. `gate.mjs`와 키트(`references/kit.md`)는 2.5 키트로 만들던 페이지를 이어서 고치거나 사용자가 키트를 요청할 때만 쓴다.
+- `look.mjs`의 "No findings"는 합격 판정이 아니다. 이미지를 눈으로 확인하고, 빈 화면이나 실제와 다른 렌더 색상이 없는지 본다.
+- 하드웨어 페이지는 고객 사진을 먼저 요청한다. `photos.mjs search`는 Wikimedia의 CC0·퍼블릭 도메인 사진만 찾아 결과가 없을 때가 많고, 검색 요청이 429로 거부될 때도 있다.
+- 2.5 키트 작업: 게이트는 `perf.mjs`를 돌리지 않으므로 따로 실행한다. 키트와 검사기가 충돌하는 FAIL은 키트 파일을 고치지 말고 waiver 사유로 적거나 페이지 CSS로 해결한다.
