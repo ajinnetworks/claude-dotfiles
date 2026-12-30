@@ -1,6 +1,8 @@
-# Disable claude.ai-synced plugins that duplicate a personal skill or another plugin, so the wrong copy is not called.
+# Disable claude.ai-synced plugins that duplicate a personal skill, so the wrong copy is not called.
 # Account settings are untouched. To use a plugin again, delete its line here and start a new session.
 # A plugin already listed in enabledPlugins keeps its value.
+# Do not list a plugin whose replacement is another synced plugin: those are synced after install.sh has run, so this
+# script cannot tell whether the replacement is there. Turn such a duplicate off in the claude.ai account instead.
 import json, pathlib
 
 # plugin -> personal skill that replaces it; the plugin stays on when that skill is not installed
@@ -24,16 +26,12 @@ REPLACED_BY_SKILL = {
     "inventory-demand-planning": "inventory-demand-planning",
     "iterative-retrieval": "iterative-retrieval",
 }
-REPLACED_BY_PLUGIN = (
-    "competitor-alternatives",  # competitors
-    "slack-by-salesforce",  # slack
-)
 
 claude_dir = pathlib.Path.home() / ".claude"
 path = claude_dir / "settings.json"
 settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 kept = [plugin for plugin, skill in REPLACED_BY_SKILL.items() if not (claude_dir / "skills" / skill / "SKILL.md").is_file()]
-targets = [plugin for plugin in (*REPLACED_BY_SKILL, *REPLACED_BY_PLUGIN) if plugin not in kept]
+targets = [plugin for plugin in REPLACED_BY_SKILL if plugin not in kept]
 current = settings.get("enabledPlugins", {})
 added = {f"{plugin}@synced": False for plugin in targets if f"{plugin}@synced" not in current}
 path.parent.mkdir(parents=True, exist_ok=True)
