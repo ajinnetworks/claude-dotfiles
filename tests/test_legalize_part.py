@@ -23,7 +23,10 @@ class LegalizePartTest(unittest.TestCase):
         self.log.write_text("", encoding="utf-8")
 
     def run_cmd(self, *args: str) -> subprocess.CompletedProcess:
-        env = {"HOME": str(self.home), "PATH": os.environ["PATH"], "LOG": str(self.log),
+        # Leave out PATH entries that already hold a law_lookup, so only this test's install can satisfy the check
+        path = os.pathsep.join(d for d in os.environ["PATH"].split(os.pathsep)
+                               if not (pathlib.Path(d) / "law_lookup").exists())
+        env = {"HOME": str(self.home), "PATH": path, "LOG": str(self.log),
                "DOTFILES_DIR": str(self.dotfiles), "CLAUDE_BIN": "/bin/false"}
         return subprocess.run(["bash", *args], env=env, capture_output=True, text=True, timeout=60)
 
