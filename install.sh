@@ -48,8 +48,8 @@ if python3 "$DOTFILES_DIR/setup/fix-ecc-rules.py" >>"$LOG" 2>&1; then log "fix-e
 # 3) On-demand parts: not run at start (slow, and OmniRoute's first MCP start outlasts the 30s connect timeout).
 # Keep a copy of this checkout (the setup script deletes it) and write one command per part: install-<part>
 ONDEMAND_DIR=/usr/local/share/claude-dotfiles
-ONDEMAND_PARTS="omniroute design-tools openmontage remcp ytshorts filee craft-anything"   # space-separated; add a part here to move it out of session start
-rm -rf "$ONDEMAND_DIR" && mkdir -p "$ONDEMAND_DIR" && cp -r "$DOTFILES_DIR/setup" "$DOTFILES_DIR/omniroute" "$ONDEMAND_DIR/"
+ONDEMAND_PARTS="omniroute design-tools openmontage remcp ytshorts filee craft-anything legalize"   # space-separated; add a part here to move it out of session start
+rm -rf "$ONDEMAND_DIR" && mkdir -p "$ONDEMAND_DIR" && cp -r "$DOTFILES_DIR/setup" "$DOTFILES_DIR/omniroute" "$DOTFILES_DIR/tools" "$ONDEMAND_DIR/"
 for part in $ONDEMAND_PARTS; do
   cat >"/usr/local/bin/install-$part" <<EOF
 #!/bin/bash
