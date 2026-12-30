@@ -1,4 +1,5 @@
 """Tests for setup/disable-plugins.py. Run: python3 -m unittest discover -s tests"""
+import ast
 import json
 import os
 import pathlib
@@ -31,6 +32,15 @@ class DisablePluginsTest(unittest.TestCase):
     def plugins(self) -> dict:
         return json.loads(self.settings.read_text(encoding="utf-8"))["enabledPlugins"]
 
+    def constant(self, name: str):
+        for node in ast.parse(SCRIPT.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.Assign) and node.targets[0].id == name:
+                return ast.literal_eval(node.value)
+        raise AssertionError(f"{name} not found in {SCRIPT.name}")
+
+    def unused(self) -> tuple:
+        return self.constant("UNUSED")
+
     def test_it_should_disable_the_plugin_when_the_personal_skill_exists(self):
         self.assertEqual(self.run_script().returncode, 0)
         self.assertIs(self.plugins()["council@synced"], False)
@@ -46,10 +56,25 @@ class DisablePluginsTest(unittest.TestCase):
         self.assertNotIn("slack-by-salesforce@synced", self.plugins())
         self.assertNotIn("competitor-alternatives@synced", self.plugins())
 
-    def test_it_should_disable_nothing_when_no_personal_skill_is_installed(self):
+    def test_it_should_disable_only_unused_plugins_when_no_personal_skill_is_installed(self):
         (self.claude / "skills" / "council" / "SKILL.md").unlink()
         self.assertEqual(self.run_script().returncode, 0)
-        self.assertEqual(self.plugins(), {})
+        self.assertEqual(set(self.plugins()), {f"{name}@synced" for name in self.unused()})
+
+    def test_it_should_disable_unused_plugins_without_a_replacement(self):
+        self.run_script()
+        self.assertEqual(len(self.unused()), 77)
+        for name in self.unused():
+            self.assertIs(self.plugins()[f"{name}@synced"], False)
+
+    def test_it_should_list_each_plugin_once(self):
+        self.assertEqual(len(set(self.unused())), len(self.unused()))
+        self.assertEqual(set(self.unused()) & set(self.constant("REPLACED_BY_SKILL")), set())
+
+    def test_it_should_keep_plugins_for_the_owners_work(self):
+        self.run_script()
+        for name in ("claude-for-manufacturing", "contract-review", "patent-search", "jurisupport", "proposal-writer"):
+            self.assertNotIn(f"{name}@synced", self.plugins())
 
     def test_it_should_keep_v1_when_the_personal_taste_skill_is_missing(self):
         self.run_script()
