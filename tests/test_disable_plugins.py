@@ -40,10 +40,16 @@ class DisablePluginsTest(unittest.TestCase):
         self.assertNotIn("code-tour@synced", self.plugins())
         self.assertIn("code-tour", result.stdout)
 
-    def test_it_should_disable_plugins_replaced_by_another_plugin(self):
+    def test_it_should_keep_plugins_whose_replacement_is_another_plugin(self):
+        # Synced plugins arrive after install.sh, so a replacing plugin (slack, competitors) cannot be checked here
         self.run_script()
-        self.assertIs(self.plugins()["slack-by-salesforce@synced"], False)
-        self.assertIs(self.plugins()["competitor-alternatives@synced"], False)
+        self.assertNotIn("slack-by-salesforce@synced", self.plugins())
+        self.assertNotIn("competitor-alternatives@synced", self.plugins())
+
+    def test_it_should_disable_nothing_when_no_personal_skill_is_installed(self):
+        (self.claude / "skills" / "council" / "SKILL.md").unlink()
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual(self.plugins(), {})
 
     def test_it_should_keep_v1_when_the_personal_taste_skill_is_missing(self):
         self.run_script()
