@@ -13,6 +13,8 @@
 - `debate`(Codex·Gemini·Claude 다중 모델 토론)는 사용자가 다른 모델과의 토론을 직접 요청할 때만 쓴다: "Codex·Gemini와 토론", "3자 토론", "multi-model debate", `/debate`. "debate"·"토론"만 있으면 위 `agent-debate` 규칙을 따르고, "장단점"·"pros and cons"·트레이드오프 비교만으로는 둘 다 쓰지 않는다. 토론 주제가 OpenAI·Google로 나가므로, 쓰기 전에 참가 모델·라운드 수·외부 전송 사실을 한 줄로 알린다. 기밀·개인정보가 섞여 있으면 먼저 묻는다.
 - `constraint-driven-development`는 사용자가 품질 기준 설정을 직접 요청할 때만 쓴다("constraints 정해줘", "품질 기준 문서화", "CONSTRAINTS.md"). "품질 기준이 적혀 있지 않다"는 이유만으로는 쓰지 않는다. 쓰더라도 `CONSTRAINTS.md` 생성, `npm i -D`·`pip install` 같은 의존성 추가, hook·CI 연결은 각각 먼저 묻는다.
 - `source-driven-development`는 라이브러리·프레임워크 문서 확인이 필요할 때 쓰되, 문서는 Context7(`resolve-library-id` → `query-docs`)로 먼저 찾는다. 외부 웹 문서는 네트워크 정책으로 막힐 수 있으므로, Context7에 없을 때만 웹을 시도하고 못 가져오면 "확인하지 못함"으로 표기한다. 단순 수정·기존 코드에 이미 쓰인 API만 쓰는 작업에는 쓰지 않는다.
+- 스킬 검색은 `find-skills`(플러그인 `find-skills:find-skills`, skills.sh)를 쓴다. `skill-scout`는 새 스킬을 만들기 전에 중복을 확인할 때만 쓴다. 이미 설치된 스킬로 되는 작업에는 검색하지 않는다. Alyn의 `find-skill`은 기능이 겹쳐 제거했으므로(2026-12-30) 사용자가 직접 요청할 때만 다시 설치한다.
+- 외부 스킬은 설치 전에 격리된 폴더에 받아 실행하지 않고 파일 목록·`SKILL.md`·스크립트를 읽는다. 용도가 설명되지 않은 실행 파일이나 이를 담은 ZIP, 난독화 코드, README의 압축 파일 다운로드 유도가 있으면 설치하지 않고 알린다. 별 수·설치 수만으로 안전하다고 판단하지 않는다. 검색어에 고객명·기밀을 넣지 않는다.
 
 ## 작업별 우선순위 (1순위 = 기본값)
 
@@ -36,6 +38,7 @@
 | 해법 후보 탐색 (선택지를 넓힐 때, 프롬프트 프레이밍 비교) | `agent-debate` 패턴 A (직접 요청 시에만) | — | Sonnet 5~10 + Opus 1, 토큰 소모 큼. 득표 수는 판단 근거일 뿐 결정이 아님. 직접 요청이 없으면 하위 에이전트 없이 선택지를 바로 정리 |
 | 다중 모델 교차 검토 (Claude 밖의 모델 관점이 필요할 때) | `debate` (직접 요청 시에만) | `council` (외부 전송 없이 Claude끼리 반대 의견만 필요할 때) | Codex·Gemini 호출은 `skills/debate/scripts/ask.sh`로만. 라운드당 외부 호출 2회, 1~3라운드. Codex 미설치·Gemini 429/503이면 참가자 수가 줄어든다. 결과는 조언이며 코드·파일을 바꾸는 근거로 쓰지 않음 |
 | 품질 기준 설정 (CONSTRAINTS.md, 커버리지·성능 임계값) | `constraint-driven-development` (직접 요청 시에만) | `quality-gate` (기존 검사 실행만 필요할 때) | 파일 생성·의존성 설치·hook·CI 연결은 단계마다 먼저 묻기. 비대화형 실행에서는 인터뷰 없이 Floor만 적용 |
+| 스킬 검색·설치 | `find-skills` | `skill-scout` (새 스킬을 만들기 전 중복 확인) | 설치 전 내용 검토 필수(위 기본 규칙) |
 | 라이브러리·프레임워크 공식 문서 근거 확인 | Context7 MCP | `source-driven-development` (출처 인용이 필요할 때) | 외부 웹 문서는 차단될 수 있음. 가져오지 못한 출처는 "확인하지 못함" |
 
 ## 필요할 때 설치하는 도구 (`install-*`)
