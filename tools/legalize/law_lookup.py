@@ -380,27 +380,40 @@ class Repo:
 
 # ---------- resolution ----------
 
+def law_files_in_history(repo: Repo, law_dir: str) -> list[str]:
+    """Every .md file directly under law_dir that any commit touched, deleted ones included."""
+    out = repo.text("log", "--format=", "--name-only", REMOTE_REF, "--", f"{law_dir}/")
+    return sorted({p for p in out.splitlines()
+                   if p.startswith(f"{law_dir}/") and p.endswith(".md") and "/" not in p[len(law_dir) + 1:]})
+
+
 def resolve_law_path(repo: Repo, law: str, category: str | None) -> tuple[str, str]:
+    """Pick the law's file for `category` (default 법률).
+
+    Files deleted from the current tree (폐지·통합, e.g. a 법률 replaced by a new law while its 시행령 stays) are
+    looked up in the history, so earlier dates still resolve; select_version reports the deletion for later dates.
+    The history (about 1 s) is read only when the current tree lacks the file asked for.
+    """
     law_dir = "kr/" + norm(law)
-    files = [p for p in repo.text("ls-tree", "--name-only", REMOTE_REF, f"{law_dir}/").splitlines() if p.endswith(".md")]
-    if not files:
-        # Deleted from the current tree (폐지·통합): its history still holds the versions for earlier dates
-        files = sorted({p for p in repo.text("log", "--format=", "--name-only", REMOTE_REF, "--", f"{law_dir}/").splitlines()
-                        if p.startswith(f"{law_dir}/") and p.endswith(".md") and "/" not in p[len(law_dir) + 1:]})
-    if not files:
+    current = [p for p in repo.text("ls-tree", "--name-only", REMOTE_REF, f"{law_dir}/").splitlines() if p.endswith(".md")]
+    cats = {Path(f).stem: f for f in current}
+    wanted = category or DEFAULT_CATEGORY
+    if wanted not in cats:
+        for f in law_files_in_history(repo, law_dir):
+            cats.setdefault(Path(f).stem, f)
+    if not cats:
         dirs = [n[3:] for n in repo.text("ls-tree", "-d", "--name-only", REMOTE_REF, "kr/").splitlines()]
         key = norm(law)
         hints = [n for n in dirs if key in n][:5] or difflib.get_close_matches(key, dirs, n=5, cutoff=0.6)
         raise LookupError_(f"법령 '{law}'을 찾지 못했습니다." + (f" 후보: {', '.join(hints)}" if hints else ""))
-    cats = {Path(f).stem: f for f in files}
     if category:
         if category not in cats:
             raise LookupError_(f"'{law}'에 {category} 파일이 없습니다. 사용 가능: {', '.join(cats)}")
         return category, cats[category]
-    if len(cats) == 1:
-        return next(iter(cats.items()))
     if DEFAULT_CATEGORY in cats:
         return DEFAULT_CATEGORY, cats[DEFAULT_CATEGORY]
+    if len(cats) == 1:
+        return next(iter(cats.items()))
     raise LookupError_(f"--category를 지정하세요. 사용 가능: {', '.join(cats)}")
 
 

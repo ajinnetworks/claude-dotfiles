@@ -199,9 +199,13 @@ def _deleted_law_repo(root: pathlib.Path) -> _GitRepo:
                                  encoding="utf-8")
     (root / "kr" / "현행법").mkdir()
     (root / "kr" / "현행법" / "법률.md").write_text("x\n", encoding="utf-8")
+    part = root / "kr" / "일부폐지법"  # like 자원봉사활동기본법: 법률 replaced by a new law, 시행령 kept
+    part.mkdir()
+    (part / "법률.md").write_text("---\n공포일자: 2020-01-01\n시행일자: 2020-02-01\n---\n", encoding="utf-8")
+    (part / "시행령.md").write_text("---\n공포일자: 2020-01-01\n시행일자: 2020-02-01\n---\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-q", "-m", "add")
-    git("rm", "-q", "kr/폐지법/법률.md")
+    git("rm", "-q", "kr/폐지법/법률.md", "kr/일부폐지법/법률.md")
     git("commit", "-q", "-m", "repeal", date="2024-01-01T00:00:00")
     git("update-ref", ll.REMOTE_REF, "HEAD")
     return _GitRepo(root)
@@ -233,6 +237,12 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertEqual(v.commit, versions[1].commit)
         with self.assertRaisesRegex(ll.LookupError_, "삭제"):
             ll.select_version(versions, read, "2025-01-01", "시행일자")
+
+    def test_it_should_prefer_a_deleted_law_over_its_remaining_decree(self):
+        repo = _deleted_law_repo(pathlib.Path(self.tmp.name))
+        self.assertEqual(ll.resolve_law_path(repo, "일부폐지법", None), ("법률", "kr/일부폐지법/법률.md"))
+        self.assertEqual(ll.resolve_law_path(repo, "일부폐지법", "법률"), ("법률", "kr/일부폐지법/법률.md"))
+        self.assertEqual(ll.resolve_law_path(repo, "일부폐지법", "시행령"), ("시행령", "kr/일부폐지법/시행령.md"))
 
     def test_it_should_still_report_a_law_that_never_existed(self):
         with self.assertRaisesRegex(ll.LookupError_, "찾지 못했습니다"):
