@@ -185,6 +185,15 @@ class _GitRepo:
         return subprocess.run(["git", "-C", str(self.dir), "-c", "core.quotepath=off", *args],
                               capture_output=True, text=True, check=True).stdout
 
+    ds = ll.DATASETS["law"]
+    show = ll.Repo.show
+    versions = ll.Repo.versions
+    successor = ll.Repo.successor
+    url = ll.Repo.url
+
+    def prefetch(self, versions):
+        """Nothing to download: the throwaway repository has every blob."""
+
 
 def _deleted_law_repo(root: pathlib.Path) -> _GitRepo:
     """kr/폐지법/법률.md added in 2020 and deleted in 2024; kr/현행법 stays."""
@@ -247,6 +256,157 @@ class ReviewFixesTest(unittest.TestCase):
     def test_it_should_still_report_a_law_that_never_existed(self):
         with self.assertRaisesRegex(ll.LookupError_, "찾지 못했습니다"):
             ll.resolve_law_path(_deleted_law_repo(pathlib.Path(self.tmp.name)), "없는법", None)
+
+
+def _law(title: str, law_id: str, promulgated: str, effective: str) -> str:
+    return (f"---\n제목: {title}\n법령ID: '{law_id}'\n공포일자: {promulgated}\n시행일자: {effective}\n---\n"
+            f"##### 제1조 (목적)\n{title} 본문\n")
+
+
+def _renamed_law_repo(root: pathlib.Path, new_id: str = "010001") -> _GitRepo:
+    """Like 자원봉사활동 기본법: the renamed law is promulgated 2026-05-19, in force 2027-05-20, and the data
+    repository deletes the old file on the promulgation date."""
+    def git(*args, date="2023-08-16T00:00:00"):
+        env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True, env=env)
+    git("init", "-q")
+    old, new = root / "kr" / "옛이름법", root / "kr" / "새이름법"
+    old.mkdir(parents=True)
+    (old / "법률.md").write_text(_law("옛이름법", "010001", "2023-08-16", "2024-02-17"), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "법률: 옛이름법")
+    git("rm", "-q", "kr/옛이름법/법률.md")
+    new.mkdir(parents=True)
+    (new / "법률.md").write_text(_law("새이름법", new_id, "2026-05-19", "2027-05-20"), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "법률: 새이름법 (전부개정)", date="2026-05-19T00:00:00")
+    git("update-ref", ll.REMOTE_REF, "HEAD")
+    return _GitRepo(root)
+
+
+class LatestInForceTest(unittest.TestCase):
+    """Like 빈집 및 소규모주택 정비에 관한 특례법: promulgated 2026-03-05 for 2026-07-01, then again 2026-06-02 at once."""
+    VERSIONS = [ll.Version("b", "2026-06-02", False), ll.Version("a", "2026-03-05", False), ll.Version("z", "2024-01-01", False)]
+    TABLE = {"b": {"공포일자": "2026-06-02", "시행일자": "2026-06-02"},
+             "a": {"공포일자": "2026-03-05", "시행일자": "2026-07-01"},
+             "z": {"공포일자": "2024-01-01", "시행일자": "2024-01-01"}}
+
+    def pick(self, date, semantic="시행일자"):
+        v, _, pending, _ = ll.select_version(self.VERSIONS, _fm(self.TABLE), date, semantic)
+        return v.commit, [p["commit"] for p in pending]
+
+    def test_it_should_pick_the_latest_effective_date_not_the_latest_promulgation(self):
+        self.assertEqual(self.pick("2026-12-31"), ("a", []))
+
+    def test_it_should_report_an_earlier_promulgated_amendment_as_pending(self):
+        self.assertEqual(self.pick("2026-06-15"), ("b", ["a"]))
+
+    def test_it_should_still_pick_by_promulgation_when_asked(self):
+        self.assertEqual(self.pick("2026-12-31", "공포일자"), ("b", []))
+
+    def test_it_should_prefer_the_newest_promulgation_for_the_same_effective_date(self):
+        table = {**self.TABLE, "b": {"공포일자": "2026-06-02", "시행일자": "2026-07-01"}}
+        v, _, _, _ = ll.select_version(self.VERSIONS, _fm(table), "2026-12-31", "시행일자")
+        self.assertEqual(v.commit, "b")
+
+
+def _same_name_repo(root: pathlib.Path) -> _GitRepo:
+    """Like 근로기준법: 법률.md is the law repealed in 1997, 법률(법률).md the one enacted then under the same name."""
+    def git(*args, date="1990-01-13T00:00:00"):
+        env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True, env=env)
+    git("init", "-q")
+    folder = root / "kr" / "같은이름법"
+    folder.mkdir(parents=True)
+    (folder / "법률.md").write_text(_law("옛 같은이름법", "001871", "1990-01-13", "1990-01-13"), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "old")
+    (folder / "법률(법률).md").write_text(_law("새 같은이름법", "001872", "2026-04-07", "2026-10-08"), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "new", date="2026-04-07T00:00:00")
+    git("update-ref", ll.REMOTE_REF, "HEAD")
+    return _GitRepo(root)
+
+
+class SameNameLawTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = _same_name_repo(pathlib.Path(tmp.name))
+
+    def run_cmd(self, *argv):
+        return ll.cmd_law(ll.build_parser("2026-12-31").parse_args(argv), self.repo)
+
+    def test_it_should_return_the_law_in_force_among_files_of_the_same_name(self):
+        result = self.run_cmd("article", "같은이름법", "1")
+        self.assertIn("새 같은이름법 본문", result["text"])
+        self.assertTrue(any("법률.md" in w for w in result["meta"]["warnings"]), result["meta"]["warnings"])
+
+    def test_it_should_return_the_older_law_for_a_date_before_the_new_one(self):
+        result = self.run_cmd("article", "같은이름법", "1", "--date", "2000-01-01")
+        self.assertIn("옛 같은이름법 본문", result["text"])
+
+    def test_it_should_honour_an_exact_category(self):
+        result = self.run_cmd("get", "같은이름법", "--category", "법률(법률)")
+        self.assertEqual(result["meta"]["path"], "kr/같은이름법/법률(법률).md")
+        self.assertEqual(result["meta"]["warnings"], [])
+
+    def test_history_should_follow_the_law_in_force_today(self):
+        self.assertEqual(self.run_cmd("history", "같은이름법")["path"], "kr/같은이름법/법률(법률).md")
+
+
+class RenamedLawTest(unittest.TestCase):
+    PATH = "kr/옛이름법/법률.md"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = pathlib.Path(tmp.name)
+
+    def test_it_should_return_the_old_law_until_the_renamed_one_is_in_force(self):
+        repo = _renamed_law_repo(self.root)
+        for date in ("2026-05-19", "2026-12-31", "2027-05-19"):
+            sel, text = ll.select_doc(repo, self.PATH, date, "시행일자")
+            self.assertIn("옛이름법 본문", text)
+            self.assertEqual(sel.effective, "2024-02-17")
+            self.assertTrue(any("새이름법" in w and "2027-05-20" in w for w in sel.warnings), sel.warnings)
+
+    def test_it_should_keep_clamped_1970_commits_when_reading_a_document(self):
+        repo = _renamed_law_repo(self.root)
+        repo.versions = lambda _path: [ll.Version(v.commit, ll.CLAMPED_EPOCH_DATE, False) for v in ll.Repo.versions(repo, self.PATH)
+                                       if not v.deleted]
+        with self.assertRaisesRegex(ll.LookupError_, "해당하는 버전이 없습니다"):
+            ll.select_doc(repo, self.PATH, "1965-01-01", "시행일자")  # read and compared, not skipped by commit date
+        repo.show = lambda _c, _p: _law("옛이름법", "010001", "1958-02-22", "1960-01-01")
+        self.assertEqual(ll.select_doc(repo, self.PATH, "1965-01-01", "시행일자")[0].effective, "1960-01-01")
+
+    def test_it_should_not_mention_the_new_name_before_it_was_promulgated(self):
+        sel, _ = ll.select_doc(_renamed_law_repo(self.root), self.PATH, "2026-05-18", "시행일자")
+        self.assertEqual(sel.warnings, [])
+
+    def test_it_should_name_the_new_law_once_it_is_in_force(self):
+        repo = _renamed_law_repo(self.root)
+        with self.assertRaisesRegex(ll.LookupError_, "2027-05-20.*새이름법"):
+            ll.select_doc(repo, self.PATH, "2027-05-20", "시행일자")
+
+    def test_it_should_name_the_new_law_from_its_promulgation_when_asked_by_that_date(self):
+        repo = _renamed_law_repo(self.root)
+        with self.assertRaisesRegex(ll.LookupError_, "2026-05-19.*새이름법"):
+            ll.select_doc(repo, self.PATH, "2026-12-31", "공포일자")
+
+    def test_it_should_not_claim_a_repeal_when_the_successor_is_unknown(self):
+        repo = _renamed_law_repo(self.root, new_id="999999")  # an unrelated law added in the same commit
+        with self.assertRaisesRegex(ll.LookupError_, "단정할 수 없") as caught:
+            ll.select_doc(repo, self.PATH, "2026-12-31", "시행일자")
+        self.assertNotIn("새이름법", str(caught.exception))
+
+    def test_history_should_show_the_rename_instead_of_only_a_deletion(self):
+        rows = ll.history_rows(_renamed_law_repo(self.root), self.PATH, 10)
+        out = ll.render_text({"kind": "history", "title": "t", "path": self.PATH, "versions": rows})
+        self.assertIn("2027-05-20", out)
+        self.assertIn("새이름법", out)
 
 
 if __name__ == "__main__":

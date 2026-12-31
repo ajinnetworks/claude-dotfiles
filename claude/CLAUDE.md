@@ -54,7 +54,7 @@
 | OpenMontage (영상 제작) | `test -d /home/user/openmontage/.venv` | `install-openmontage` | 첫 설치 수 분~15분. 백그라운드로 실행 |
 | youtube-shorts-factory 스킬 (유튜브 쇼츠 제작) | `test -f /root/.claude/skills/youtube-shorts-factory/SKILL.md` | `install-ytshorts` | git clone + `youtube-transcript-api` pip 설치. 설치 직후 같은 세션에서 스킬이 로드된다(2026-12-24 확인). 안 보이면 이 세션이 재개된 뒤 다시 확인 |
 | Filee `filee` CLI (이미지·PDF·HWP/HWPX·Office·CAD 등 파일 형식 변환) | `command -v filee` | `install-filee` | 297MB. MCP가 아니므로 설치 직후 바로 사용. 예: `filee convert a.md --to hwpx` |
-| `law_lookup` (한국 법령 조문·판례·행정규칙·자치법규 조회, 기준일 시행본 선택) | `command -v law_lookup` | `install-legalize` | 설치 1초 미만. 첫 조회는 데이터셋 clone으로 약 2분, 이후 수 초. legalize-kr 플러그인 MCP·`legalize-cli`가 GitHub API 제한으로 실패할 때 이것을 쓴다. 예: `law_lookup article 산업안전보건법 38` |
+| `law_lookup` (한국 법령 조문·판례·행정규칙·자치법규 조회, 기준일 시행본 선택) | `command -v law_lookup` | `install-legalize` | 설치 1초 미만. 첫 조회는 데이터셋 clone으로 약 2분, 이후 수 초. legalize-kr 플러그인 MCP·`legalize-cli`가 GitHub API 제한으로 실패할 때 이것을 쓴다. 예: `law_lookup article 산업안전보건법 38`. 조문별 시행일은 반영하지 않으므로, 출력에 "주의"가 있거나 결과를 업무에 쓸 때는 국가법령정보센터(law.go.kr) 원문과 대조한다 |
 | Craft Anything CLI·`craft-anything` MCP (소프트웨어·웹사이트 분석, 재구현 비교) | `command -v craft-anything-cli` | `install-craft-anything` | 빌드 약 6분. 백그라운드로 실행. 기본은 Clean room(대상 내부를 읽지 않음). Deep mode는 사용자가 분석 권한이 있다고 확인하고 요청할 때만 켠다 |
 
 - 명령이 없으면(`command -v install-<이름>` 실패) 설치하지 말고 사용자에게 알린다.
