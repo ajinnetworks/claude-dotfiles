@@ -541,7 +541,13 @@ def same_name_paths(repo: Repo, path: str) -> list[str]:
 
 
 def select_law(repo: Repo, path: str, date: str, semantic: str) -> tuple[Selected, str]:
-    """select_doc over every law of the same name: the one that changed last by `date` wins, the others are named."""
+    """select_doc over every law of the same name: the one that changed last by `date` wins, the others are named.
+
+    "Last" follows `semantic`: by 시행일자 or by 공포일자.
+    """
+    def changed(sel: Selected) -> str:
+        return (sel.effective if semantic == "시행일자" else "") or sel.promulgated
+
     found: list[tuple[Selected, str]] = []
     errors: list[LookupError_] = []
     paths = same_name_paths(repo, path)
@@ -552,11 +558,11 @@ def select_law(repo: Repo, path: str, date: str, semantic: str) -> tuple[Selecte
             errors.append(exc)
     if not found:
         raise errors[0]
-    sel, text = max(found, key=lambda f: (f[0].effective or f[0].promulgated, f[0].promulgated, f[0].path != path))
+    sel, text = max(found, key=lambda f: (changed(f[0]), f[0].promulgated, f[0].path != path))
     others = [p for p in paths if p != sel.path]
     if others:
         sel.warnings.append(f"이름이 같은 다른 법령 파일이 있음 (옛 법률이거나 소관 부처가 다름): {', '.join(others)}. "
-                            "그 법령을 찾는 경우 --category에 파일명을 지정하세요.")
+                            f"그 법령을 찾는 경우 예: --category '{Path(others[0]).name}'")
     return sel, text
 
 
@@ -573,14 +579,15 @@ def apply_article(sel: Selected, text: str, article: str | None) -> str:
 # ---------- commands ----------
 
 def cmd_law(args: argparse.Namespace, repo: Repo) -> dict[str, object]:
-    cat, path = resolve_law_path(repo, args.law, args.category)
+    exact = (args.category or "").endswith(".md")  # "법률.md" names one file; "법률" compares laws of the same name
+    cat, path = resolve_law_path(repo, args.law, (args.category or "").removesuffix(".md") or None)
     if args.cmd == "history":
-        if len(same_name_paths(repo, path)) > 1:
+        if not exact and len(same_name_paths(repo, path)) > 1:
             path = select_law(repo, path, dt.datetime.now(KST).date().isoformat(), "시행일자")[0].path
             cat = Path(path).stem
         return {"kind": "history", "title": f"{args.law} / {cat}", "path": path,
                 "versions": history_rows(repo, path, args.limit)}
-    sel, text = select_law(repo, path, args.date, args.semantic)
+    sel, text = (select_doc if exact else select_law)(repo, path, args.date, args.semantic)
     sel.title = f"{sel.title} / {Path(sel.path).stem}"
     article = args.article_no if args.cmd == "article" else None
     return {"kind": "doc", "meta": asdict(sel), "text": apply_article(sel, text, article)}
@@ -737,7 +744,8 @@ def build_parser(today: str) -> argparse.ArgumentParser:
         p.add_argument("law", help="법령명 (띄어쓰기 무관), 예: 산업안전보건법")
         if name == "article":
             p.add_argument("article_no", help="예: 제38조, 38, 제4조의2")
-        p.add_argument("--category", help="법률 / 시행령 / 시행규칙 / 고용노동부령 등 (파일명)")
+        p.add_argument("--category", help="법률 / 시행령 / 시행규칙 / 고용노동부령 등. 이름이 같은 법령이 여럿이면 기준일에 맞는 것을 고르며, "
+                       "법률.md처럼 확장자까지 쓰면 그 파일만 조회")
         if name == "history":
             p.add_argument("--limit", type=int, default=DEFAULT_LIMIT)
         else:

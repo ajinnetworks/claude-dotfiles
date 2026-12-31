@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 _PATH = pathlib.Path(__file__).resolve().parent.parent / "tools" / "legalize" / "law_lookup.py"
 _SPEC = importlib.util.spec_from_file_location("law_lookup", _PATH)
@@ -352,6 +354,28 @@ class SameNameLawTest(unittest.TestCase):
         result = self.run_cmd("get", "같은이름법", "--category", "법률(법률)")
         self.assertEqual(result["meta"]["path"], "kr/같은이름법/법률(법률).md")
         self.assertEqual(result["meta"]["warnings"], [])
+
+    def test_it_should_read_exactly_the_file_named_with_its_extension(self):
+        result = self.run_cmd("get", "같은이름법", "--category", "법률.md")
+        self.assertEqual(result["meta"]["path"], "kr/같은이름법/법률.md")
+        self.assertEqual(self.run_cmd("history", "같은이름법", "--category", "법률.md")["path"], "kr/같은이름법/법률.md")
+
+    def test_it_should_still_compare_same_name_laws_for_a_plain_category(self):
+        """시행령 can only be asked for by category, so a plain one must not fall back to the repealed law's."""
+        result = self.run_cmd("get", "같은이름법", "--category", "법률")
+        self.assertEqual(result["meta"]["path"], "kr/같은이름법/법률(법률).md")
+        self.assertTrue(any("--category '법률.md'" in w for w in result["meta"]["warnings"]), result["meta"]["warnings"])
+
+    def test_it_should_rank_same_name_laws_by_the_date_asked_for(self):
+        docs = {"kr/a/법률.md": ("2025-01-02", "2026-12-01"), "kr/a/법률(법률).md": ("2026-04-01", "2026-10-01")}
+
+        def fake_select(_repo, path, _date, _semantic):
+            promulgated, effective = docs[path]
+            return SimpleNamespace(path=path, promulgated=promulgated, effective=effective, warnings=[]), ""
+        with mock.patch.object(ll, "same_name_paths", return_value=list(docs)), \
+                mock.patch.object(ll, "select_doc", side_effect=fake_select):
+            picked = {s: ll.select_law(None, "kr/a/법률.md", "2026-12-31", s)[0].path for s in ("시행일자", "공포일자")}
+        self.assertEqual(picked, {"시행일자": "kr/a/법률.md", "공포일자": "kr/a/법률(법률).md"})
 
     def test_history_should_follow_the_law_in_force_today(self):
         self.assertEqual(self.run_cmd("history", "같은이름법")["path"], "kr/같은이름법/법률(법률).md")
