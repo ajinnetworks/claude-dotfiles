@@ -11,8 +11,13 @@ Datasets (each cloned on first use into $LEGALIZE_CACHE or ~/.cache/legalize-kr/
   ordinance  legalize-kr/ordinance-kr  {지자체}/{_본청|시군구|_교육청}/{종류}/{자치법규명}/본문.md  revisions = commits
 
 Version selection for law/admrule/ordinance (the part that is easy to get wrong):
-  * The newest file is often promulgated but NOT yet in force, so "current" is chosen by 시행일자 <= date.
+  * The newest file is often promulgated but NOT yet in force, so "current" is the latest 시행일자 <= date
+    among all versions, not the latest 공포일자 (an earlier amendment can come into force after a newer one).
   * --semantic 공포일자 picks by promulgation (발령일자 for admrules) instead.
+  * When a law is renamed, the data deletes the old file on the new one's 공포일자, but the old law stays in force until
+    the new one's 시행일자. The two are matched by 법령ID; without a match the tool does not claim a repeal.
+  * Different laws can share a name (법률.md, 법률(법률).md: the 근로기준법 repealed in 1997 and today's). The one that
+    changed last by the date asked for is used, and the others are named in a warning.
   * Commit dates before 1970 are clamped to 1970-01-01, so dates come from frontmatter only.
   * Article-level effective dates in 부칙 are NOT modelled (file-level only); output says so.
 
@@ -88,6 +93,16 @@ class Version:
     commit: str
     commit_date: str
     deleted: bool
+    oid: str = ""  # blob, for fetching several versions in one request
+
+
+@dataclass(frozen=True)
+class Successor:
+    """The same law (same 법령ID) under a new name or category, added by the commit that deleted the old file."""
+    title: str
+    path: str
+    promulgated: str
+    effective: str
 
 
 @dataclass(frozen=True)
@@ -171,36 +186,68 @@ def extract_section(text: str, heading: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
+def promulgated_by(v: Version, target: str) -> bool:
+    """False when `v` was promulgated after `target`, so it cannot be in force by then either."""
+    return v.commit_date <= target or v.commit_date == CLAMPED_EPOCH_DATE
+
+
 def select_version(
     versions: list[Version],
     read_fm: Callable[[str], dict[str, str]],
     target: str,
     date_field: str,
     promul_field: str = "공포일자",
+    find_successor: Callable[[Version], Successor | None] = lambda _v: None,
 ) -> tuple[Version, dict[str, str], list[dict[str, str]], list[str]]:
-    """Pick the newest version whose `date_field` <= target. `versions` is newest first.
+    """Pick the version in force on `target`: the latest `date_field` <= target. `versions` is newest first.
 
-    Returns (version, frontmatter, newer promulgated-but-not-in-force versions, warnings).
+    Every version promulgated by `target` is compared, because an amendment promulgated earlier can come into force
+    later than a newer one. For the same date the newest promulgation wins.
+    Returns (version, frontmatter, promulgated-but-not-in-force versions, warnings).
     A version with an empty `date_field` falls back to `promul_field` and adds a warning.
+    A deletion is dated at the promulgation of the renamed law, so the old law stays in force until that one's 시행일자.
     """
+    best: tuple[str, Version, dict[str, str], list[str]] | None = None
     pending: list[dict[str, str]] = []
     warnings: list[str] = []
+    undated: list[str] = []
     for v in versions:
-        if v.commit_date > target and v.commit_date != CLAMPED_EPOCH_DATE:
-            continue  # promulgated after target: cannot be in force or promulgated by then
+        if not promulgated_by(v, target):
+            continue
         if v.deleted:
-            raise LookupError_(f"{target} 기준으로 이 파일은 삭제(폐지·통합 등)된 상태입니다 (commit {v.commit[:10]}, {v.commit_date}).")
+            if best is None:  # a file deleted and added again later is judged by the later versions
+                warnings.append(check_deletion(v, find_successor(v), target, by_effective=date_field == "시행일자"))
+            continue
         fm = read_fm(v.commit)
-        value = fm.get(date_field, "")
+        value = fm.get(date_field) or fm.get(promul_field, "")
         if not value:
-            value = fm.get(promul_field, "")
-            if not value:
-                raise LookupError_(f"commit {v.commit[:10]}의 frontmatter에 {date_field}/{promul_field}가 없습니다.")
-            warnings.append(f"commit {v.commit[:10]}에 {date_field}가 비어 있어 {promul_field}({value})로 대체 판단함.")
-        if value <= target:
-            return v, fm, pending, warnings
-        pending.append({"commit": v.commit[:10], promul_field: fm.get(promul_field, ""), "시행일자": fm.get("시행일자", "")})
-    raise LookupError_(f"{target} 기준({date_field})으로 해당하는 버전이 없습니다.")
+            undated.append(v.commit[:10])
+            continue
+        if value > target:
+            pending.append({"commit": v.commit[:10], promul_field: fm.get(promul_field, ""), "시행일자": fm.get("시행일자", "")})
+        elif best is None or value > best[0]:
+            fallback = [] if fm.get(date_field) else [
+                f"commit {v.commit[:10]}에 {date_field}가 비어 있어 {promul_field}({value})로 대체 판단함."]
+            best = (value, v, fm, fallback)
+        if best and date_field == promul_field:
+            break  # already ordered by promulgation
+    if undated:
+        warnings.append(f"날짜가 없어 비교하지 못한 버전이 있음: commit {', '.join(undated)}")
+    if best is None:
+        raise LookupError_(f"{target} 기준({date_field})으로 해당하는 버전이 없습니다." + "".join(f" {w}" for w in warnings))
+    return best[1], best[2], pending, warnings + best[3]
+
+
+def check_deletion(v: Version, new: Successor | None, target: str, by_effective: bool) -> str:
+    """Return a warning when the law was still in force on `target` despite the deletion; raise otherwise."""
+    if new is None:
+        raise LookupError_(f"이 법령 파일은 데이터에서 삭제됐고(commit {v.commit[:10]}, {v.commit_date}) 후속 법령을 확인하지 "
+                           f"못했습니다. {target}에 폐지된 상태라고 단정할 수 없으니 국가법령정보센터(law.go.kr)에서 확인하세요.")
+    changed = (new.effective or new.promulgated) if by_effective else new.promulgated
+    if changed <= target:
+        raise LookupError_(f"{changed}부터 「{new.title}」 파일로 옮겨졌습니다 (제명·소관 변경 등, 공포 {new.promulgated} · 시행 {new.effective}). "
+                           f"이 파일로 조회하세요: {new.path}")
+    return f"{changed}부터는 「{new.title}」 버전이 시행 예정이며 파일이 옮겨짐 (공포 {new.promulgated}, {new.path})"
 
 
 def parse_doc(dataset: str, path: str, oid: str = "") -> Doc | None:
@@ -360,19 +407,41 @@ class Repo:
         return out
 
     def versions(self, path: str) -> list[Version]:
-        out = self.text("log", "--format=@%H\t%ad", "--date=short", "--name-status", REMOTE_REF, "--", path)
+        out = self.text("log", "--format=@%H\t%ad", "--date=short", "--no-renames", "--raw", "--abbrev=40",
+                        REMOTE_REF, "--", path)
         versions: list[Version] = []
         commit = date = ""
         for line in out.splitlines():
             if line.startswith("@"):
                 commit, date = line[1:].split("\t")
             elif line and commit:
-                versions.append(Version(commit, date, deleted=line.split("\t")[0].startswith("D")))
+                _old_mode, _new_mode, _old, oid, status = line.split("\t")[0].split()
+                versions.append(Version(commit, date, deleted=status == "D", oid=oid))
                 commit = ""
         return versions
 
+    def prefetch(self, versions: list[Version]) -> None:
+        """Download the versions' blobs in one request; show() would otherwise fetch them one at a time."""
+        oids = sorted({v.oid for v in versions if not v.deleted})
+        for i in range(0, len(oids), BLOB_FETCH_CHUNK):
+            self.git("fetch", "-q", "origin", "--no-tags", "--no-write-fetch-head", "--filter=blob:none",
+                     *oids[i:i + BLOB_FETCH_CHUNK])
+
     def show(self, commit: str, path: str) -> str:
         return self.text("show", f"{commit}:{path}")
+
+    def successor(self, v: Version, path: str) -> Successor | None:
+        """Find the file that replaced the one `v` deleted: added by the same commit, with the same 법령ID."""
+        law_id = parse_frontmatter(self.show(f"{v.commit}^", path)).get("법령ID")
+        if not law_id:
+            return None
+        added = self.text("show", "--no-renames", "--diff-filter=A", "--format=", "--name-only", v.commit).splitlines()
+        for new_path in (p for p in added if p.endswith(".md")):
+            fm = parse_frontmatter(self.show(v.commit, new_path))
+            if fm.get("법령ID") == law_id and fm.get(self.ds.promul_field):
+                return Successor(fm.get(self.ds.title_field, new_path), new_path,
+                                 fm[self.ds.promul_field], fm.get("시행일자", ""))
+        return None
 
     def url(self, path: str, ref: str = "main") -> str:
         return f"{GITHUB_BASE}/{self.ds.repo}/blob/{ref}/{path}"
@@ -391,7 +460,7 @@ def resolve_law_path(repo: Repo, law: str, category: str | None) -> tuple[str, s
     """Pick the law's file for `category` (default 법률).
 
     Files deleted from the current tree (폐지·통합, e.g. a 법률 replaced by a new law while its 시행령 stays) are
-    looked up in the history, so earlier dates still resolve; select_version reports the deletion for later dates.
+    looked up in the history; select_version decides whether the old law was still in force on the date asked for.
     The history (about 1 s) is read only when the current tree lacks the file asked for.
     """
     law_dir = "kr/" + norm(law)
@@ -453,12 +522,48 @@ def select_doc(repo: Repo, path: str, date: str, semantic: str) -> tuple[Selecte
         return parse_frontmatter(cache[c])
 
     date_field = "시행일자" if semantic == "시행일자" else ds.promul_field
-    v, fm, pending, warnings = select_version(repo.versions(path), read_fm, date, date_field, ds.promul_field)
+    versions = [v for v in repo.versions(path) if promulgated_by(v, date)]
+    repo.prefetch(versions)
+    v, fm, pending, warnings = select_version(versions, read_fm, date, date_field, ds.promul_field,
+                                              find_successor=lambda v: repo.successor(v, path))
     sel = Selected(dataset=ds.key, title=fm.get(ds.title_field, path), path=path, commit=v.commit[:10],
                    promulgated=fm.get(ds.promul_field, ""), effective=fm.get("시행일자", ""),
                    source=fm.get("출처", ""), semantic=date_field, target_date=date,
                    github_url=repo.url(path, v.commit[:10]), newer_unenforced=pending, warnings=warnings)
     return sel, cache[v.commit]
+
+
+def same_name_paths(repo: Repo, path: str) -> list[str]:
+    """`path` and its siblings for other laws of the same name: 법률.md, 법률(법률).md (each has its own 법령ID)."""
+    folder, stem = path.rsplit("/", 1)[0], Path(path).stem
+    names = repo.text("ls-tree", "--name-only", REMOTE_REF, f"{folder}/").splitlines()
+    return [path] + sorted(n for n in names if n != path and n.endswith(".md") and Path(n).stem.startswith(f"{stem}("))
+
+
+def select_law(repo: Repo, path: str, date: str, semantic: str) -> tuple[Selected, str]:
+    """select_doc over every law of the same name: the one that changed last by `date` wins, the others are named.
+
+    "Last" follows `semantic`: by 시행일자 or by 공포일자.
+    """
+    def changed(sel: Selected) -> str:
+        return (sel.effective if semantic == "시행일자" else "") or sel.promulgated
+
+    found: list[tuple[Selected, str]] = []
+    errors: list[LookupError_] = []
+    paths = same_name_paths(repo, path)
+    for candidate in paths:
+        try:
+            found.append(select_doc(repo, candidate, date, semantic))
+        except LookupError_ as exc:
+            errors.append(exc)
+    if not found:
+        raise errors[0]
+    sel, text = max(found, key=lambda f: (changed(f[0]), f[0].promulgated, f[0].path != path))
+    others = [p for p in paths if p != sel.path]
+    if others:
+        sel.warnings.append(f"이름이 같은 다른 법령 파일이 있음 (옛 법률이거나 소관 부처가 다름): {', '.join(others)}. "
+                            f"그 법령을 찾는 경우 예: --category '{Path(others[0]).name}'")
+    return sel, text
 
 
 def apply_article(sel: Selected, text: str, article: str | None) -> str:
@@ -474,12 +579,16 @@ def apply_article(sel: Selected, text: str, article: str | None) -> str:
 # ---------- commands ----------
 
 def cmd_law(args: argparse.Namespace, repo: Repo) -> dict[str, object]:
-    cat, path = resolve_law_path(repo, args.law, args.category)
+    exact = (args.category or "").endswith(".md")  # "법률.md" names one file; "법률" compares laws of the same name
+    cat, path = resolve_law_path(repo, args.law, (args.category or "").removesuffix(".md") or None)
     if args.cmd == "history":
+        if not exact and len(same_name_paths(repo, path)) > 1:
+            path = select_law(repo, path, dt.datetime.now(KST).date().isoformat(), "시행일자")[0].path
+            cat = Path(path).stem
         return {"kind": "history", "title": f"{args.law} / {cat}", "path": path,
                 "versions": history_rows(repo, path, args.limit)}
-    sel, text = select_doc(repo, path, args.date, args.semantic)
-    sel.title = f"{sel.title} / {cat}"
+    sel, text = (select_doc if exact else select_law)(repo, path, args.date, args.semantic)
+    sel.title = f"{sel.title} / {Path(sel.path).stem}"
     article = args.article_no if args.cmd == "article" else None
     return {"kind": "doc", "meta": asdict(sel), "text": apply_article(sel, text, article)}
 
@@ -488,7 +597,8 @@ def history_rows(repo: Repo, path: str, limit: int) -> list[dict[str, object]]:
     rows = []
     for v in repo.versions(path)[:limit]:
         fm = {} if v.deleted else parse_frontmatter(repo.show(v.commit, path))
-        rows.append({"commit": v.commit[:10], "deleted": v.deleted,
+        new = repo.successor(v, path) if v.deleted else None
+        rows.append({"commit": v.commit[:10], "deleted": v.deleted, "successor": asdict(new) if new else None,
                      repo.ds.promul_field: fm.get(repo.ds.promul_field, v.commit_date), "시행일자": fm.get("시행일자", "")})
     return rows
 
@@ -567,12 +677,19 @@ def list_result(repo: Repo, pool: list[Doc], args: argparse.Namespace) -> dict[s
 
 # ---------- rendering ----------
 
+def deletion_label(row: dict[str, object]) -> str:
+    new = row.get("successor")
+    if not isinstance(new, dict):
+        return "(파일 삭제: 후속 법령 확인 안 됨)"
+    return f"{new['effective']}부터 「{new['title']}」(으)로 변경"
+
+
 def render_text(result: dict[str, object]) -> str:
     kind = result["kind"]
     if kind == "history":
         promul = next((k for k in ("공포일자", "발령일자") if result["versions"] and k in result["versions"][0]), "공포일자")  # type: ignore[index]
         lines = [f"{result['title']} ({result['path']})", f"commit      {promul}    시행일자"]
-        lines += [f"{r['commit']}  {r.get(promul, ''):<10}  {r['시행일자'] or ('(삭제)' if r['deleted'] else '')}"
+        lines += [f"{r['commit']}  {r.get(promul, ''):<10}  {deletion_label(r) if r['deleted'] else r['시행일자']}"
                   for r in result["versions"]]  # type: ignore[union-attr]
         return "\n".join(lines)
     if kind == "list":
@@ -594,7 +711,7 @@ def render_text(result: dict[str, object]) -> str:
             f"출처: {m['source']}", f"데이터: {m['github_url']}"]
     for p in m["newer_unenforced"]:
         dates = " / ".join(f"{k} {v}" for k, v in p.items() if k != "commit")
-        head.append(f"주의: 기준일 당시 공포(발령)됐으나 아직 시행 전인 개정 있음 → {dates}")
+        head.append(f"주의: 기준일 당시 공포(발령)됐으나 아직 시행 전인 개정 있음 (일부 조문은 먼저 시행됐을 수 있음) → {dates}")
     head += [f"주의: {w}" for w in m["warnings"]]
     head.append(FILE_LEVEL_NOTE)
     return "\n".join(head) + "\n\n" + str(result["text"])
@@ -627,7 +744,8 @@ def build_parser(today: str) -> argparse.ArgumentParser:
         p.add_argument("law", help="법령명 (띄어쓰기 무관), 예: 산업안전보건법")
         if name == "article":
             p.add_argument("article_no", help="예: 제38조, 38, 제4조의2")
-        p.add_argument("--category", help="법률 / 시행령 / 시행규칙 / 고용노동부령 등 (파일명)")
+        p.add_argument("--category", help="법률 / 시행령 / 시행규칙 / 고용노동부령 등. 이름이 같은 법령이 여럿이면 기준일에 맞는 것을 고르며, "
+                       "법률.md처럼 확장자까지 쓰면 그 파일만 조회")
         if name == "history":
             p.add_argument("--limit", type=int, default=DEFAULT_LIMIT)
         else:
