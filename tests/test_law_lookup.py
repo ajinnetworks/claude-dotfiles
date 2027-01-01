@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest import mock
 
 _PATH = pathlib.Path(__file__).resolve().parent.parent / "tools" / "legalize" / "law_lookup.py"
@@ -289,8 +290,8 @@ def _renamed_law_repo(root: pathlib.Path, new_id: str = "010001") -> _GitRepo:
 
 class LatestInForceTest(unittest.TestCase):
     """Like 빈집 및 소규모주택 정비에 관한 특례법: promulgated 2026-03-05 for 2026-07-01, then again 2026-06-02 at once."""
-    VERSIONS = [ll.Version("b", "2026-06-02", False), ll.Version("a", "2026-03-05", False), ll.Version("z", "2024-01-01", False)]
-    TABLE = {"b": {"공포일자": "2026-06-02", "시행일자": "2026-06-02"},
+    VERSIONS: ClassVar = [ll.Version("b", "2026-06-02", False), ll.Version("a", "2026-03-05", False), ll.Version("z", "2024-01-01", False)]
+    TABLE: ClassVar = {"b": {"공포일자": "2026-06-02", "시행일자": "2026-06-02"},
              "a": {"공포일자": "2026-03-05", "시행일자": "2026-07-01"},
              "z": {"공포일자": "2024-01-01", "시행일자": "2024-01-01"}}
 
@@ -431,6 +432,109 @@ class RenamedLawTest(unittest.TestCase):
         out = ll.render_text({"kind": "history", "title": "t", "path": self.PATH, "versions": rows})
         self.assertIn("2027-05-20", out)
         self.assertIn("새이름법", out)
+
+
+class RepealedLawTest(unittest.TestCase):
+    """A repealed law keeps its file with 상태: 시행; only the commit subject ends with (폐지) or (타법폐지)."""
+    OLD = ll.Version("old", "2020-01-01", False)
+    REPEAL = ll.Version("rep", "2026-04-28", False, repeal=True)  # like 환자안전법: in force until 2027-04-28
+    TABLE: ClassVar = {"old": {"공포일자": "2020-01-01", "시행일자": "2020-01-01"},
+                       "rep": {"공포일자": "2026-04-28", "시행일자": "2027-04-29", "출처": "https://example.test/law"}}
+
+    def pick(self, versions, date, table=None, semantic="시행일자"):
+        v, _, pending, warnings = ll.select_version(versions, _fm(table or self.TABLE), date, semantic)
+        return v.commit, pending, warnings
+
+    def test_it_should_report_the_repeal_from_its_effective_date(self):
+        with self.assertRaisesRegex(ll.RepealedError, "2027-04-29.*폐지.*--date 2027-04-28"):
+            self.pick([self.REPEAL, self.OLD], "2027-04-29")
+
+    def test_it_should_return_the_law_and_announce_the_repeal_before_that_date(self):
+        commit, pending, warnings = self.pick([self.REPEAL, self.OLD], "2027-04-28")
+        self.assertEqual((commit, pending), ("old", []))
+        self.assertTrue(any("2027-04-29" in w and "폐지" in w for w in warnings), warnings)
+
+    def test_it_should_say_nothing_before_the_repeal_was_promulgated(self):
+        self.assertEqual(self.pick([self.REPEAL, self.OLD], "2026-04-27"), ("old", [], []))
+
+    def test_it_should_report_the_repeal_from_promulgation_when_asked_by_that_date(self):
+        with self.assertRaisesRegex(ll.RepealedError, "2026-04-28"):
+            self.pick([self.REPEAL, self.OLD], "2026-12-31", semantic="공포일자")
+
+    def test_it_should_not_revive_an_older_amendment_after_the_repeal(self):
+        """Like 에너지 및 자원사업 특별회계법: an amendment of 2022 was to take effect after the repeal."""
+        table = {**self.TABLE, "late": {"공포일자": "2022-06-10", "시행일자": "2027-05-31"}}
+        versions = [self.REPEAL, ll.Version("late", "2022-06-10", False), self.OLD]
+        with self.assertRaises(ll.RepealedError):
+            self.pick(versions, "2027-06-01", table)
+
+    def test_it_should_let_the_repeal_win_when_an_amendment_takes_effect_the_same_day(self):
+        """Like 교통ㆍ에너지ㆍ환경세법 on 2028-01-01: an amendment promulgated after the repeal has the same 시행일자."""
+        table = {**self.TABLE, "new": {"공포일자": "2026-06-09", "시행일자": "2027-04-29"}}
+        with self.assertRaises(ll.RepealedError):
+            self.pick([ll.Version("new", "2026-06-09", False), self.REPEAL, self.OLD], "2027-04-29", table)
+
+    def test_it_should_keep_a_law_amended_after_a_repeal_that_did_not_happen(self):
+        """Like 교통ㆍ에너지ㆍ환경세법: repeal promulgated in 2009, postponed by every later amendment."""
+        table = {**self.TABLE, "new": {"공포일자": "2027-04-01", "시행일자": "2027-06-01"}}
+        commit, _, warnings = self.pick([ll.Version("new", "2027-04-01", False), self.REPEAL, self.OLD], "2027-12-31", table)
+        self.assertEqual(commit, "new")
+        self.assertTrue(any("2026-04-28" in w and "폐지" in w for w in warnings), warnings)
+
+
+def _repealed_law_repo(root: pathlib.Path, subject: str) -> _GitRepo:
+    def git(*args, date="1990-01-13T00:00:00"):
+        env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True, env=env)
+    git("init", "-q")
+    path = root / "kr" / "없앤법" / "법률.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(_law("없앤법", "000001", "1990-01-13", "1990-01-13"), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "법률: 없앤법 (제정)")
+    path.write_text(_law("없앤법", "000001", "2026-03-24", "2026-10-02"), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", f"법률: 없앤법 ({subject})", date="2026-03-24T00:00:00")
+    git("update-ref", ll.REMOTE_REF, "HEAD")
+    return _GitRepo(root)
+
+
+class RepealedLawRepoTest(unittest.TestCase):
+    def repo(self, subject):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return _repealed_law_repo(pathlib.Path(tmp.name), subject)
+
+    def run_cmd(self, repo, *argv):
+        return ll.cmd_law(ll.build_parser("2026-12-31").parse_args(argv), repo)
+
+    def test_it_should_read_the_repeal_from_the_commit_subject(self):
+        for subject in ("폐지", "타법폐지"):
+            with self.assertRaises(ll.RepealedError):
+                self.run_cmd(self.repo(subject), "article", "없앤법", "1")
+
+    def test_it_should_not_take_a_repeal_and_reenactment_for_a_repeal(self):
+        for subject in ("폐지제정", "일부개정"):
+            self.assertEqual(self.run_cmd(self.repo(subject), "get", "없앤법")["meta"]["effective"], "2026-10-02")
+
+    def test_it_should_return_the_last_text_before_the_repeal(self):
+        result = self.run_cmd(self.repo("폐지"), "article", "없앤법", "1", "--date", "2026-10-01")
+        self.assertEqual(result["meta"]["effective"], "1990-01-13")
+
+    def test_history_should_mark_the_repeal(self):
+        out = ll.render_text(self.run_cmd(self.repo("타법폐지"), "history", "없앤법"))
+        self.assertIn("2026-10-02 폐지", out)
+
+    def test_it_should_report_the_latest_repeal_among_laws_of_the_same_name(self):
+        errors = {"kr/a/법률.md": ll.RepealedError("옛", "1997-03-13"), "kr/a/법률(법률).md": ll.RepealedError("새", "2026-10-02")}
+
+        def fake_select(_repo, path, _date, _semantic):
+            raise errors[path]
+        with mock.patch.object(ll, "same_name_paths", return_value=list(errors)), \
+                mock.patch.object(ll, "select_doc", side_effect=fake_select), \
+                self.assertRaisesRegex(ll.RepealedError, "새"):
+            ll.select_law(None, "kr/a/법률.md", "2026-12-31", "시행일자")
 
 
 if __name__ == "__main__":
