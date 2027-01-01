@@ -11,6 +11,7 @@
 
 | 날짜 | 대상 | 결과 | 관련 변경 | 기록 |
 |---|---|---|---|---|
+| 2026-12-31 | 법령 조회 `law_lookup` 버전 선택 수정 | PASS (9/9) | [PR #62](https://github.com/ajinnetworks/claude-dotfiles/pull/62), [#64](https://github.com/ajinnetworks/claude-dotfiles/pull/64) | [law-lookup-check-report-2026-12-31.md](law-lookup-check-report-2026-12-31.md) |
 | 2026-12-30 | taste-skill 2.6 고정, ECC 규칙 문서 수정, `install-legalize` 준비 | PASS (6/6) | [PR #56](https://github.com/ajinnetworks/claude-dotfiles/pull/56), [#57](https://github.com/ajinnetworks/claude-dotfiles/pull/57), [#60](https://github.com/ajinnetworks/claude-dotfiles/pull/60), [#61](https://github.com/ajinnetworks/claude-dotfiles/pull/61) | [taste-skill-ecc-rules-check-report-2026-12-30.md](taste-skill-ecc-rules-check-report-2026-12-30.md) |
 | 2026-12-30 | 에이전트 38개 숨기기 + 플러그인 103개 끄기 (`setup/hide-agents.py`) | PASS (5/5) | [PR #54](https://github.com/ajinnetworks/claude-dotfiles/pull/54) | [hide-agents-check-report-2026-12-30.md](hide-agents-check-report-2026-12-30.md) |
 | 2026-12-30 | 중복·미사용 플러그인 96개 끄기 (`setup/disable-plugins.py`) | PASS (4/4) | [PR #47](https://github.com/ajinnetworks/claude-dotfiles/pull/47), [PR #49](https://github.com/ajinnetworks/claude-dotfiles/pull/49), [PR #50](https://github.com/ajinnetworks/claude-dotfiles/pull/50), [PR #52](https://github.com/ajinnetworks/claude-dotfiles/pull/52) | [disable-plugins-check-report-2026-12-30.md](disable-plugins-check-report-2026-12-30.md) |
