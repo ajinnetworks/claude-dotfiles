@@ -16,6 +16,8 @@ Version selection for law/admrule/ordinance (the part that is easy to get wrong)
   * --semantic 공포일자 picks by promulgation (발령일자 for admrules) instead.
   * When a law is renamed, the data deletes the old file on the new one's 공포일자, but the old law stays in force until
     the new one's 시행일자. The two are matched by 법령ID; without a match the tool does not claim a repeal.
+  * A repealed law keeps its file with 상태: 시행. The repeal is read from the commit subject, (폐지) or (타법폐지): from its
+    시행일자 the lookup fails with that date, before it the law is returned with a warning.
   * Different laws can share a name (법률.md, 법률(법률).md: the 근로기준법 repealed in 1997 and today's). The one that
     changed last by the date asked for is used, and the others are named in a warning.
   * Commit dates before 1970 are clamped to 1970-01-01, so dates come from frontmatter only.
@@ -63,11 +65,20 @@ KST = dt.timezone(dt.timedelta(hours=9))
 ARTICLE_HEADING = re.compile(r"^#+\s*제(\d+)조(?:의(\d+))?(?=[\s(]|$)")
 ARTICLE_QUERY = re.compile(r"^제?(\d+)조?(?:의(\d+))?$")
 ADDENDA_HEADING = re.compile(r"^#+\s*부칙")
+REPEAL_SUBJECT = re.compile(r"\((?:타법)?폐지\)$")  # commit subject; (폐지제정) is a re-enactment, not a repeal
 ID_SUFFIX = re.compile(r"_(\d{6,})$")
 
 
 class LookupError_(Exception):
     """User-facing lookup failure (unknown document, ambiguous match, no version for the date)."""
+
+
+class RepealedError(LookupError_):
+    """The law was repealed on or before the date asked for."""
+
+    def __init__(self, message: str, since: str) -> None:
+        super().__init__(message)
+        self.since = since
 
 
 @dataclass(frozen=True)
@@ -94,6 +105,7 @@ class Version:
     commit_date: str
     deleted: bool
     oid: str = ""  # blob, for fetching several versions in one request
+    repeal: bool = False  # the file then holds only "…을 폐지한다", still marked 상태: 시행
 
 
 @dataclass(frozen=True)
@@ -202,10 +214,12 @@ def select_version(
     """Pick the version in force on `target`: the latest `date_field` <= target. `versions` is newest first.
 
     Every version promulgated by `target` is compared, because an amendment promulgated earlier can come into force
-    later than a newer one. For the same date the newest promulgation wins.
+    later than a newer one. For the same date a repeal wins, then the newest promulgation.
     Returns (version, frontmatter, promulgated-but-not-in-force versions, warnings).
     A version with an empty `date_field` falls back to `promul_field` and adds a warning.
     A deletion is dated at the promulgation of the renamed law, so the old law stays in force until that one's 시행일자.
+    A repeal counts from its own date, and no version promulgated before it can come into force after that. A version
+    promulgated after it can: a repeal can be postponed by later amendments (교통ㆍ에너지ㆍ환경세법).
     """
     best: tuple[str, Version, dict[str, str], list[str]] | None = None
     pending: list[dict[str, str]] = []
@@ -223,6 +237,17 @@ def select_version(
         if not value:
             undated.append(v.commit[:10])
             continue
+        if fm.get(promul_field, "") > target:
+            continue  # its commit date is clamped to 1970
+        if v.repeal:
+            if value > target:
+                warnings.append(f"{value}에 폐지될 예정 (공포 {fm.get(promul_field, '')})")
+                continue
+            if best is None or value >= best[0]:
+                raise repealed(fm, value, promul_field)
+            warnings.append(f"{fm.get(promul_field, '')}에 공포된 폐지({value} 시행) 기록이 있으나 그 뒤에 공포된 개정이 있어 시행 중으로 "
+                            "판단함. 국가법령정보센터(law.go.kr)에서 확인하세요.")
+            break
         if value > target:
             pending.append({"commit": v.commit[:10], promul_field: fm.get(promul_field, ""), "시행일자": fm.get("시행일자", "")})
         elif best is None or value > best[0]:
@@ -236,6 +261,12 @@ def select_version(
     if best is None:
         raise LookupError_(f"{target} 기준({date_field})으로 해당하는 버전이 없습니다." + "".join(f" {w}" for w in warnings))
     return best[1], best[2], pending, warnings + best[3]
+
+
+def repealed(fm: dict[str, str], since: str, promul_field: str) -> RepealedError:
+    last_day = dt.date.fromisoformat(since) - dt.timedelta(days=1)
+    return RepealedError(f"{since}부터 폐지된 법령입니다 (공포 {fm.get(promul_field, '')}). 폐지 전 내용은 --date {last_day}로 조회하세요. "
+                         f"출처: {fm.get('출처', '')}", since)
 
 
 def check_deletion(v: Version, new: Successor | None, target: str, by_effective: bool) -> str:
@@ -407,16 +438,17 @@ class Repo:
         return out
 
     def versions(self, path: str) -> list[Version]:
-        out = self.text("log", "--format=@%H\t%ad", "--date=short", "--no-renames", "--raw", "--abbrev=40",
+        out = self.text("log", "--format=@%H\t%ad\t%s", "--date=short", "--no-renames", "--raw", "--abbrev=40",
                         REMOTE_REF, "--", path)
         versions: list[Version] = []
-        commit = date = ""
+        commit = date = subject = ""
         for line in out.splitlines():
             if line.startswith("@"):
-                commit, date = line[1:].split("\t")
+                commit, date, subject = line[1:].split("\t", 2)
             elif line and commit:
                 _old_mode, _new_mode, _old, oid, status = line.split("\t")[0].split()
-                versions.append(Version(commit, date, deleted=status == "D", oid=oid))
+                versions.append(Version(commit, date, deleted=status == "D", oid=oid,
+                                        repeal=status != "D" and bool(REPEAL_SUBJECT.search(subject))))
                 commit = ""
         return versions
 
@@ -557,7 +589,7 @@ def select_law(repo: Repo, path: str, date: str, semantic: str) -> tuple[Selecte
         except LookupError_ as exc:
             errors.append(exc)
     if not found:
-        raise errors[0]
+        raise max((e for e in errors if isinstance(e, RepealedError)), key=lambda e: e.since, default=errors[0])
     sel, text = max(found, key=lambda f: (changed(f[0]), f[0].promulgated, f[0].path != path))
     others = [p for p in paths if p != sel.path]
     if others:
@@ -583,7 +615,10 @@ def cmd_law(args: argparse.Namespace, repo: Repo) -> dict[str, object]:
     cat, path = resolve_law_path(repo, args.law, (args.category or "").removesuffix(".md") or None)
     if args.cmd == "history":
         if not exact and len(same_name_paths(repo, path)) > 1:
-            path = select_law(repo, path, dt.datetime.now(KST).date().isoformat(), "시행일자")[0].path
+            try:
+                path = select_law(repo, path, dt.datetime.now(KST).date().isoformat(), "시행일자")[0].path
+            except LookupError_:
+                pass  # every law of this name is repealed or renamed: show the file asked for
             cat = Path(path).stem
         return {"kind": "history", "title": f"{args.law} / {cat}", "path": path,
                 "versions": history_rows(repo, path, args.limit)}
@@ -598,7 +633,7 @@ def history_rows(repo: Repo, path: str, limit: int) -> list[dict[str, object]]:
     for v in repo.versions(path)[:limit]:
         fm = {} if v.deleted else parse_frontmatter(repo.show(v.commit, path))
         new = repo.successor(v, path) if v.deleted else None
-        rows.append({"commit": v.commit[:10], "deleted": v.deleted, "successor": asdict(new) if new else None,
+        rows.append({"commit": v.commit[:10], "deleted": v.deleted, "repeal": v.repeal, "successor": asdict(new) if new else None,
                      repo.ds.promul_field: fm.get(repo.ds.promul_field, v.commit_date), "시행일자": fm.get("시행일자", "")})
     return rows
 
@@ -677,6 +712,12 @@ def list_result(repo: Repo, pool: list[Doc], args: argparse.Namespace) -> dict[s
 
 # ---------- rendering ----------
 
+def effect_label(row: dict[str, object]) -> str:
+    if row["deleted"]:
+        return deletion_label(row)
+    return f"{row['시행일자']} 폐지" if row["repeal"] else str(row["시행일자"])
+
+
 def deletion_label(row: dict[str, object]) -> str:
     new = row.get("successor")
     if not isinstance(new, dict):
@@ -689,7 +730,7 @@ def render_text(result: dict[str, object]) -> str:
     if kind == "history":
         promul = next((k for k in ("공포일자", "발령일자") if result["versions"] and k in result["versions"][0]), "공포일자")  # type: ignore[index]
         lines = [f"{result['title']} ({result['path']})", f"commit      {promul}    시행일자"]
-        lines += [f"{r['commit']}  {r.get(promul, ''):<10}  {deletion_label(r) if r['deleted'] else r['시행일자']}"
+        lines += [f"{r['commit']}  {r.get(promul, ''):<10}  {effect_label(r)}"
                   for r in result["versions"]]  # type: ignore[union-attr]
         return "\n".join(lines)
     if kind == "list":
