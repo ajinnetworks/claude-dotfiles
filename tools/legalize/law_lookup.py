@@ -24,7 +24,7 @@ Version selection for law/admrule/ordinance (the part that is easy to get wrong)
 Usage:
   law_lookup.py article 산업안전보건법 제38조 [--date YYYY-MM-DD] [--semantic 시행일자|공포일자]
   law_lookup.py get 민법 --category 법률 | law_lookup.py history 산업안전보건법 --category 시행령
-  law_lookup.py prec get 2021므15145 [--section 판결요지]
+  law_lookup.py prec get 2024도5902 [--section 판결요지]
   law_lookup.py prec list --level 대법원 --from 2024-01-01 --grep 산업안전보건법 --limit 10
   law_lookup.py admrule get "공공데이터 관리지침" --agency 행정안전부 [--article 제2조]
   law_lookup.py admrule list --agency 고용노동부 --type 고시 --name 안전
@@ -82,7 +82,7 @@ class Dataset:
 
 DATASETS = {
     "law": Dataset("law", "legalize-kr", "공포일자", "제목", clone_hint="~200MB, 약 2~3분"),
-    "prec": Dataset("prec", "precedent-kr", "선고일자", "사건명", versioned=False, clone_hint="~760MB, 1~2분"),
+    "prec": Dataset("prec", "precedent-kr", "선고일자", "사건명", versioned=False, clone_hint="~760MB, 약 5~6분"),
     "admrule": Dataset("admrule", "admrule-kr", "발령일자", "행정규칙명", clone_hint="~340MB, 약 2분"),
     "ordinance": Dataset("ordinance", "ordinance-kr", "공포일자", "자치법규명", clone_hint="~410MB, 약 3~4분"),
 }
